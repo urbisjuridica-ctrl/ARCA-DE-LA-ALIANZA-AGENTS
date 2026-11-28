@@ -2,9 +2,9 @@
   "protocol": "HEKT-NOVA v3.0.4",
   "version": "3.0.4",
   "branch": "main",
-  "generated_at_utc": "2026-11-28T17:28:13.166617+00:00",
+  "generated_at_utc": "2026-11-28T17:35:29.557435+00:00",
   "hash_algorithm": "SHA-256",
-  "base_commit": "ecfd9d4a4c8b300e94570bf4a6ac70bd950e15bd",
+  "base_commit": "39e6ce548719214090c1c29d843c7d7f42a35706",
   "reproduce_command": "pytest -v && (cd packages/hekt-nova-ts && npm test) && python3 benchmark/a2a_pilot.py",
   "sha256": {
     "README.md": "b3d52da690cdd3d1246abc6da1f4e98f2ec26d61b2bba719cdd14420931b016f",
