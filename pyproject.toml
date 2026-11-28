@@ -1,24 +1,42 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "hekt-nova"
-version = "2.4.0"
-description = "HEKT-NOVA v2.4: Telegraphic hybrid protocol, Ed25519 signing & deterministic external verifier (Claim vs. Check)"
+version = "3.0.4"
+description = "Fail-closed cryptographic message & A2A task verification protocol (Ed25519 + SHA-256 + atomic anti-replay)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
-dependencies = []
+license = {text = "MIT"}
+authors = [
+  {name = "Arca de la Alianza Agents"}
+]
+keywords = ["ai-agents", "a2a", "mcp", "ed25519", "verification", "security", "fail-closed"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security :: Cryptography",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+  "cryptography>=42.0.0",
+]
 
-[project.optional-dependencies]
-crypto = ["cryptography>=41.0.0"]
-mcp = ["mcp>=1.0.0"]
+[project.urls]
+Homepage = "https://github.com"
+Repository = "https://github.com"
+Issues = "https://github.com/issues"
 
 [project.scripts]
-hekt-verify = "hekt_nova.cli:main"
-hekt-mcp = "hekt_nova.mcp_server:main"
+hekt-verify = "hekt_external_verifier:main"
+hekt-a2a-server = "hekt_nova.a2a_server:main"
 
 [tool.setuptools]
-packages = ["hekt_nova"]
 py-modules = ["hekt_external_verifier"]
+packages = ["hekt_nova"]

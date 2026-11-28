@@ -1,11 +1,39 @@
 {
-  "name": "hekt-nova",
+  "name": "@arca-agents/hekt-nova",
   "version": "3.0.4",
-  "description": "TypeScript deterministic verifier for HEKT-NOVA v3.0.x",
+  "description": "Zero-dependency fail-closed cryptographic verifier for HEKT-NOVA v3.0.4 & A2A agent tasks (Ed25519 + Twisted Edwards + SHA-256)",
   "type": "module",
-  "main": "./src/verifier.ts",
+  "main": "./src/verifier.mjs",
+  "exports": {
+    ".": {
+      "types": "./src/verifier.d.ts",
+      "import": "./src/verifier.mjs"
+    }
+  },
+  "types": "./src/verifier.d.ts",
+  "files": [
+    "src/verifier.mjs",
+    "src/verifier.d.ts",
+    "README.md"
+  ],
   "scripts": {
     "test": "node test/conformance.test.mjs && node test/crypto.test.mjs"
   },
-  "license": "MIT"
+  "keywords": [
+    "ai-agents",
+    "a2a",
+    "mcp",
+    "ed25519",
+    "verification",
+    "fail-closed"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com",
+    "directory": "packages/hekt-nova-ts"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }

@@ -44,3 +44,5 @@ peliculas_publicadas.json
 peliculas_cron.log
 witness_ledger.jsonl
 *.sqlite3*
+dist/
+*.egg-info/
