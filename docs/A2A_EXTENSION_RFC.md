@@ -4,7 +4,7 @@
 - **MIME Type:** `application/hekt-nova`
 - **Status:** Draft Extension Specification & Reference Implementation
 - **License:** MIT
-- **Reference Repository:** `https://github.com`
+- **Reference Repository:** `https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS`
 
 ---
 
