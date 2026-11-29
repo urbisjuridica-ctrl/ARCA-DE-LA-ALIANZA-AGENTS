@@ -16,6 +16,10 @@ class SignedAgentEmitter:
         self.trusted_keys: Dict[str, str] = {self.key_id: self.pub_hex}
         self.seen_nonces: Set[str] = set()
 
+    @property
+    def public_key_hex(self) -> str:
+        return self.trusted_keys[self.key_id]
+
     def emit_verified(self, domain: str, action: str, fields: Dict[str, str], body: str = "") -> Dict[str, Any]:
         ts, nonce = str(int(time.time())), os.urandom(8).hex()
         clean = {k: v for k, v in fields.items() if k not in ("kid", "aud", "ts", "nonce", "sha256", "sig")}

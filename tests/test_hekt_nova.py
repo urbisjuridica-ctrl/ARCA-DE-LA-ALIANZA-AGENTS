@@ -252,3 +252,28 @@ def test_langgraph_style_node_middleware_handoff():
     with pytest.raises(HektVerificationError) as exc_tamper:
         consumer(st2)
     assert exc_tamper.value.reason == "SHA256_MISMATCH"
+
+def test_rfc7515_jws_eddsa_detached_adapter():
+    import pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.jws_adapter import ed25519_pubkey_to_jwk, hekt_to_detached_jws, verify_detached_jws_hekt
+    em = SignedAgentEmitter(agent_name="jws_agent", key_id="jws-k1", audience="a2a-prod")
+    jwk = ed25519_pubkey_to_jwk(em.public_key_hex, "jws-k1")
+    assert jwk["kty"] == "OKP" and jwk["crv"] == "Ed25519" and jwk["kid"] == "jws-k1"
+
+    signed = em.emit_verified("AUD", "VERIFY_TRACE", {"artifact": "SPEC_v3_0_0.md"}, body="jws_detached=1")
+    bundle = hekt_to_detached_jws(signed["message"])
+    assert bundle["jws_detached"].count(".") == 2 and ".." in bundle["jws_detached"]
+
+    res = verify_detached_jws_hekt(
+        bundle["jws_detached"],
+        bundle["payload"],
+        trusted_keys=em.trusted_keys,
+        expected_audience="a2a-prod",
+        seen_nonces=set(),
+    )
+    assert res.status == "VALID"
+
+    with pytest.raises(ValueError, match="JWS_SIGNATURE_MISMATCH"):
+        tampered_jws = bundle["jws_detached"][:-4] + "AAAA"
+        verify_detached_jws_hekt(tampered_jws, bundle["payload"], trusted_keys=em.trusted_keys)
