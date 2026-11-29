@@ -221,3 +221,34 @@ def test_enjambre_aletheia_internal_filter():
     bad_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.4"}, body="buy token now")["message"]
     res_bad = enj.evaluar_borrador(bad_msg, "PUBLISH_COMMENT")
     assert res_bad["aprobado"] is False
+
+def test_langgraph_style_node_middleware_handoff():
+    import pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.integrations import hekt_verified_node, hekt_require_verified_input, HektVerificationError
+    em = SignedAgentEmitter(agent_name="node_a", key_id="node-a-k1", audience="graph-prod")
+    trust = {**em.trusted_keys}
+    nonces = set()
+
+    @hekt_verified_node(emitter=em, domain="AUD", action="VERIFY_TRACE")
+    def producer(state):
+        return {"answer": 42}
+
+    @hekt_require_verified_input(trusted_keys=trust, expected_audience="graph-prod", seen_nonces=nonces)
+    def consumer(state):
+        return {"accepted": state["answer"]}
+
+    st = producer({"task": "compute"})
+    assert consumer(st) == {"accepted": 42}
+
+    # Replay del mismo estado entre nodos bloqueado fail-closed
+    with pytest.raises(HektVerificationError) as exc_replay:
+        consumer(st)
+    assert exc_replay.value.reason == "REPLAY_DETECTED"
+
+    # Manipulación del cuerpo del estado bloqueada fail-closed
+    st2 = producer({"task": "compute2"})
+    st2["hekt_envelope"] = st2["hekt_envelope"].replace('"answer":42', '"answer":99')
+    with pytest.raises(HektVerificationError) as exc_tamper:
+        consumer(st2)
+    assert exc_tamper.value.reason == "SHA256_MISMATCH"
