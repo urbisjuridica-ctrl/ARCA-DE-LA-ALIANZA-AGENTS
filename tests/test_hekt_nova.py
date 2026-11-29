@@ -277,3 +277,38 @@ def test_rfc7515_jws_eddsa_detached_adapter():
     with pytest.raises(ValueError, match="JWS_SIGNATURE_MISMATCH"):
         tampered_jws = bundle["jws_detached"][:-4] + "AAAA"
         verify_detached_jws_hekt(tampered_jws, bundle["payload"], trusted_keys=em.trusted_keys)
+
+def test_hybrid_pqc_ed25519_mldsa65_profile():
+    import hashlib, hmac, pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
+
+    secret = b"test-ml-dsa-65-seed-material-32b"
+    pub = hashlib.sha256(secret).hexdigest()
+    backend = HybridPqcBackend(
+        algorithm="ML-DSA-65",
+        sign_fn=lambda msg: hmac.new(secret, msg, hashlib.sha512).digest(),
+        verify_fn=lambda msg, sig, pk: pk.hex() == pub and hmac.compare_digest(sig, hmac.new(secret, msg, hashlib.sha512).digest()),
+    )
+    em = SignedAgentEmitter(agent_name="pqc_agent", key_id="ed-k1", audience="eu-ai-act-archive")
+    out = emit_hybrid_pqc_message(
+        em, backend, secret.hex(), "mldsa-k1", "AUD", "ATTEST_ARTIFACT",
+        fields={"artifact": "archive.pdf"}, body="Long-term regulatory audit record"
+    )
+    assert out["status"] == "VALID"
+    assert "pq_alg=ML-DSA-65" in out["message"] and "pq_sig=" in out["message"]
+
+    res = verify_hybrid_pqc_message(
+        out["message"],
+        trusted_classical_keys=em.trusted_keys,
+        trusted_pqc_keys={"mldsa-k1": pub},
+        pqc_backend=backend,
+        expected_audience="eu-ai-act-archive",
+        seen_nonces=set(),
+    )
+    assert res.status == "VALID"
+
+    # Manipulación de pq_sig bloqueada fail-closed
+    bad_pq = out["message"].replace("pq_sig=", "pq_sig=00")
+    with pytest.raises(PermissionError):
+        verify_hybrid_pqc_message(bad_pq, em.trusted_keys, {"mldsa-k1": pub}, backend, expected_audience="eu-ai-act-archive")

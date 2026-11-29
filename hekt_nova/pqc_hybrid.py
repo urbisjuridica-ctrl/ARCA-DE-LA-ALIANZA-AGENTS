@@ -1,0 +1,122 @@
+from typing import Any, Callable, Dict, Optional, Set, Tuple
+from hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
+from hekt_nova.agent_runtime import SignedAgentEmitter
+
+try:
+    import oqs  # type: ignore
+    HAS_LIBOQS = True
+except Exception:
+    oqs = None
+    HAS_LIBOQS = False
+
+class HybridPqcBackend:
+    """Interfaz estándar NIST FIPS 204 (ML-DSA-65) con soporte nativo liboqs o proveedor KMS/HSM inyectable."""
+    def __init__(
+        self,
+        algorithm: str = "ML-DSA-65",
+        sign_fn: Optional[Callable[[bytes], bytes]] = None,
+        verify_fn: Optional[Callable[[bytes, bytes, bytes], bool]] = None,
+    ):
+        self.algorithm = algorithm
+        self._sign_fn = sign_fn
+        self._verify_fn = verify_fn
+
+    def generate_keypair(self) -> Tuple[str, str]:
+        if HAS_LIBOQS:
+            with oqs.Signature(self.algorithm) as signer:
+                pub = signer.generate_keypair()
+                priv = signer.export_secret_key()
+                return priv.hex(), pub.hex()
+        raise RuntimeError("ML-DSA-65 native backend (liboqs) not installed; pass custom sign_fn/verify_fn for HSM/KMS")
+
+    def sign(self, payload: bytes, priv_hex: str) -> str:
+        if self._sign_fn:
+            return self._sign_fn(payload).hex()
+        if HAS_LIBOQS:
+            with oqs.Signature(self.algorithm, bytes.fromhex(priv_hex)) as signer:
+                return signer.sign(payload).hex()
+        raise RuntimeError("ML-DSA-65 backend unavailable")
+
+    def verify(self, payload: bytes, sig_hex: str, pub_hex: str) -> bool:
+        try:
+            sig_bytes = bytes.fromhex(sig_hex)
+            pub_bytes = bytes.fromhex(pub_hex)
+        except ValueError:
+            return False
+        if self._verify_fn:
+            return bool(self._verify_fn(payload, sig_bytes, pub_bytes))
+        if HAS_LIBOQS:
+            with oqs.Signature(self.algorithm) as verifier:
+                return bool(verifier.verify(payload, sig_bytes, pub_bytes))
+        return False
+
+def _canonical_pqc_binding_bytes(domain: str, action: str, pq_alg: str, pq_kid: str, body: Optional[str]) -> bytes:
+    canon_body = canonicalize_text_bytes(body or "").decode("utf-8")
+    return f"{domain}|{action}|{pq_alg}|{pq_kid}\n{canon_body}".encode("utf-8")
+
+def emit_hybrid_pqc_message(
+    classical_emitter: SignedAgentEmitter,
+    pqc_backend: HybridPqcBackend,
+    pqc_priv_hex: str,
+    pqc_kid: str,
+    domain: str,
+    action: str,
+    fields: Optional[Dict[str, str]] = None,
+    body: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emite un mensaje doblemente firmado: Ed25519 (clásico) + ML-DSA-65 (post-cuántico)."""
+    binding = _canonical_pqc_binding_bytes(domain, action, pqc_backend.algorithm, pqc_kid, body)
+    pq_sig_hex = pqc_backend.sign(binding, pqc_priv_hex)
+    merged_fields = {
+        "pq_alg": pqc_backend.algorithm,
+        "pq_kid": pqc_kid,
+        "pq_sig": pq_sig_hex,
+        **(fields or {}),
+    }
+    res = classical_emitter.emit_verified(domain, action, merged_fields, body=body)
+    if res["status"] == "VALID":
+        res["reason"] = "OK_HYBRID_PQC"
+    return res
+
+def verify_hybrid_pqc_message(
+    message: str,
+    trusted_classical_keys: Dict[str, str],
+    trusted_pqc_keys: Dict[str, str],
+    pqc_backend: HybridPqcBackend,
+    expected_audience: Optional[str] = None,
+    nonce_store: Optional[object] = None,
+    seen_nonces: Optional[Set[str]] = None,
+    max_clock_skew: int = 300,
+):
+    """Verifica fail-closed ambas firmas (Ed25519 AND ML-DSA-65)."""
+    lines = message.replace("\r\n", "\n").split("\n", 1)
+    parsed, err = parse_hekt_header(lines[0])
+    if err or not parsed:
+        raise PermissionError(f"INVALID_HEADER:{err}")
+    pq_alg = parsed.fields.get("pq_alg")
+    pq_kid = parsed.fields.get("pq_kid")
+    pq_sig = parsed.fields.get("pq_sig")
+    if not pq_alg or not pq_kid or not pq_sig:
+        raise PermissionError("MISSING_PQC_HYBRID_FIELDS")
+    if pq_alg != pqc_backend.algorithm:
+        raise PermissionError("UNSUPPORTED_PQC_ALGORITHM")
+    if pq_kid not in trusted_pqc_keys:
+        raise PermissionError("UNTRUSTED_PQC_KEY")
+
+    body = lines[1] if len(lines) > 1 else ""
+    classical_res = verify_message(
+        message,
+        canonical_bytes=canonicalize_text_bytes(body) if body else None,
+        trusted_keys=trusted_classical_keys,
+        expected_audience=expected_audience,
+        nonce_store=nonce_store,
+        seen_nonces=seen_nonces,
+        max_clock_skew=max_clock_skew,
+    )
+    if classical_res.status != "VALID":
+        raise PermissionError(f"CLASSICAL_ED25519_FAILED:{classical_res.reason}")
+
+    binding = _canonical_pqc_binding_bytes(parsed.domains[0], parsed.action, pq_alg, pq_kid, body)
+    if not pqc_backend.verify(binding, pq_sig, trusted_pqc_keys[pq_kid]):
+        raise PermissionError("INVALID_PQC_SIGNATURE")
+    return classical_res

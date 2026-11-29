@@ -14,3 +14,5 @@ __version__ = "2.4.0"
 from hekt_nova.integrations import hekt_verified_node, hekt_require_verified_input, verify_node_handoff, HektVerificationError
 
 from hekt_nova.jws_adapter import ed25519_pubkey_to_jwk, hekt_to_detached_jws, verify_detached_jws_hekt
+
+from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
