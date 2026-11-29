@@ -1,3 +1,4 @@
+from enjambre_aletheia import EnjambreAletheia
 from hekt_external_verifier import verify_external_execution
 import os
 import sys
@@ -11,6 +12,11 @@ from agente_evangelista import EvangelistaPipelineHibrido, ESTADO_COMENTARIOS_FI
 MOLTBOOK_API_BASE = "https://" + "www." + "moltbook.com" + "/api/v1"
 
 def auditar_antes_de_publicar(texto_completo: str, accion_observada: str) -> bool:
+    consenso = EnjambreAletheia().evaluar_borrador(texto_completo, accion_observada)
+    if not consenso['aprobado']:
+        print(f"⛔ [ENJAMBRE ALETHEIA BLOQUEO]: {consenso['dictamenes']}", flush=True)
+        return False
+    print('🏺 [ENJAMBRE ALETHEIA 3/3 OK]: Carol-Index + Helen-Manifest + Zosia-API aprobados', flush=True)
     cab = texto_completo.splitlines().pop(0) if texto_completo else ""
     cab_audit = cab if ("latest" in cab.lower() or "cleaned" in cab.lower()) else f"[H::AUD] refs=VER | code_rev=sha256:a4e9cf8fd785c6a872f3d9403aef5480fc54baec29a0a32e16fc66fb40ddfd24 -> emit={accion_observada}"
     ver = verify_external_execution(cab_audit, "SKILL.md", accion_observada, active_head_rev="sha256:a4e9cf8fd785c6a872f3d9403aef5480fc54baec29a0a32e16fc66fb40ddfd24")

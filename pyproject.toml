@@ -40,3 +40,6 @@ hekt-a2a-server = "hekt_nova.a2a_server:main"
 [tool.setuptools]
 py-modules = ["hekt_external_verifier"]
 packages = ["hekt_nova"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

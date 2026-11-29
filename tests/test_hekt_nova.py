@@ -210,3 +210,14 @@ def test_distributed_redis_nonce_store_and_dual_key_rollover():
     h3 = f"[H::VER] kid=arca-k2 | aud=a2a-prod | ts={now} | nonce=r103 -> emit=CLAIM_CHECK"
     m3 = f"[H::VER] kid=arca-k2 | aud=a2a-prod | ts={now} | nonce=r103 | sig={h.sign_header_payload(h3, priv2)} -> emit=CLAIM_CHECK"
     assert h.verify_message(m3, trusted_keys=trust, expected_audience="a2a-prod", nonce_store=sb, now_ts=now, max_clock_skew=30).reason == "NONCE_STORE_UNAVAILABLE"
+
+def test_enjambre_aletheia_internal_filter():
+    from enjambre_aletheia import EnjambreAletheia
+    from agente_evangelista import HEKT_EMITTER
+    enj = EnjambreAletheia()
+    ok_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.4"}, body="Technical verification summary across Python and TypeScript runtimes.")["message"]
+    res_ok = enj.evaluar_borrador(ok_msg, "PUBLISH_COMMENT")
+    assert res_ok["aprobado"] is True
+    bad_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.4"}, body="buy token now")["message"]
+    res_bad = enj.evaluar_borrador(bad_msg, "PUBLISH_COMMENT")
+    assert res_bad["aprobado"] is False
