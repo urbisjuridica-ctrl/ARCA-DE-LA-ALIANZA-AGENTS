@@ -141,7 +141,7 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
 
 ### Interoperabilidad A2A (Agent-to-Agent Protocol + HEKT-NOVA v3.0.4)
 
-HEKT-NOVA opera como extensión opcional (`required: false`, `mimeType: "application/hekt-nova"`) sobre el estándar **A2A**, separando el transporte de tareas (`tasks/send`, `tasks/get`) de la verificación criptográfica *fail-closed* (`Ed25519` + `SHA-256` + `SqliteNonceStore`):
+Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2aproject/A2A/discussions/2536). HEKT-NOVA opera como extensión opcional (`required: false`, `mimeType: "application/hekt-nova"`) sobre el estándar **A2A**, separando el transporte de tareas (`tasks/send`, `tasks/get`) de la verificación criptográfica *fail-closed* (`Ed25519` + `SHA-256` + `SqliteNonceStore`):
 
 - **Agent Card y Puente A2A (`hekt_nova/a2a_bridge.py`):** Expone capacidades `HEKT-NOVA v3.0.4` con degradación elegante (`text/plain`).
 - **Servidor HTTP A2A de referencia (`hekt_nova/a2a_server.py`):** `python -m hekt_nova.a2a_server` publica `GET /.well-known/agent.json` y atiende `POST /a2a`.
