@@ -312,3 +312,56 @@ def test_hybrid_pqc_ed25519_mldsa65_profile():
     bad_pq = out["message"].replace("pq_sig=", "pq_sig=00")
     with pytest.raises(PermissionError):
         verify_hybrid_pqc_message(bad_pq, em.trusted_keys, {"mldsa-k1": pub}, backend, expected_audience="eu-ai-act-archive")
+
+def test_transparent_sidecar_proxy_fail_closed():
+    import json, threading, urllib.request, urllib.error
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.a2a_bridge import wrap_hekt_a2a_part
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    class LegacyA2AHandler(BaseHTTPRequestHandler):
+        def log_message(self, f, *a): pass
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            req = json.loads(raw.decode())
+            out = json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": {"status": "completed", "legacy_agent": True}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+    legacy_srv = ThreadingHTTPServer(("127.0.0.1", 0), LegacyA2AHandler)
+    _, legacy_port = legacy_srv.server_address
+    threading.Thread(target=legacy_srv.serve_forever, daemon=True).start()
+
+    client_em = SignedAgentEmitter("client_a", key_id="c-k1", audience="sidecar-prod")
+    proxy_srv = create_sidecar_server("127.0.0.1", 0, f"http://127.0.0.1:{legacy_port}", client_em.trusted_keys, "sidecar-prod")
+    _, proxy_port = proxy_srv.server_address
+    threading.Thread(target=proxy_srv.serve_forever, daemon=True).start()
+
+    try:
+        unsigned_rpc = {"jsonrpc": "2.0", "id": 1, "method": "tasks/send", "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "Transfer 500"}]}}}
+        req_bad = urllib.request.Request(f"http://127.0.0.1:{proxy_port}/a2a", data=json.dumps(unsigned_rpc).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            urllib.request.urlopen(req_bad, timeout=5)
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+
+        signed = client_em.emit_verified("AUD", "VERIFY_TRACE", {"task": "transfer"}, body="Transfer 500")
+        signed_rpc = {"jsonrpc": "2.0", "id": 2, "method": "tasks/send", "params": {"message": wrap_hekt_a2a_part(signed["message"])}}
+        req_ok = urllib.request.Request(f"http://127.0.0.1:{proxy_port}/a2a", data=json.dumps(signed_rpc).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        resp = json.loads(urllib.request.urlopen(req_ok, timeout=5).read().decode())
+        assert resp["result"]["legacy_agent"] is True
+
+        # Replay del mismo mensaje bloqueado por el sidecar
+        try:
+            urllib.request.urlopen(req_ok, timeout=5)
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    finally:
+        proxy_srv.shutdown()
+        legacy_srv.shutdown()

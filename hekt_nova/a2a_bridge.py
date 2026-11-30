@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Optional
-from hekt_external_verifier import verify_message, VerificationResult, ALLOWED_DOMAINS, HIGH_TRUST_DOMAINS
+from hekt_external_verifier import verify_message, canonicalize_text_bytes, VerificationResult, ALLOWED_DOMAINS, HIGH_TRUST_DOMAINS
 from hekt_nova.__version__ import __version__
 
 HEKT_A2A_MIME = "application/hekt-nova"
@@ -56,4 +56,6 @@ def verify_a2a_message(a2a_message: Dict[str, Any], trusted_keys: Optional[Dict[
     payload = hekt_parts[0].get("data")
     if not isinstance(payload, str):
         return VerificationResult(status="REJECTED", reason="A2A_INVALID_HEKT_PAYLOAD_TYPE")
-    return verify_message(payload, trusted_keys=trusted_keys, expected_audience=expected_audience, seen_nonces=seen_nonces)
+    parts_msg = payload.replace("\r\n", "\n").split("\n", 1)
+    body_msg = parts_msg[1] if len(parts_msg) > 1 else ""
+    return verify_message(payload, canonical_bytes=canonicalize_text_bytes(body_msg) if body_msg else None, trusted_keys=trusted_keys, expected_audience=expected_audience, seen_nonces=seen_nonces)
