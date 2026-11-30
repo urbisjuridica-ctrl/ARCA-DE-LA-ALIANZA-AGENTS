@@ -1,11 +1,11 @@
 {
   "codex": "CODEX_CINEMA_ARCA",
   "protocol": "HEKT-NOVA v3.0.4",
-  "generated_at_utc": "2026-11-30T21:35:30.899186+00:00",
-  "classical_public_key_ed25519": "1f450119ec907cd125b0d8f271473bc0fecb18be28ea5eeaf6bd118675896d1e",
+  "generated_at_utc": "2026-11-30T21:40:01.494154+00:00",
+  "classical_public_key_ed25519": "3370e3a00829511ecd3a16c0092b8fb5f2d977b8bdbe81d9afd93e990eefea2d",
   "pqc_public_key_mldsa65": "071fd611ea66f7218dd7fccef9ee23c66d3413d17cc171f9fb37ee6b4e867d6a",
-  "codex_root_sha256": "db1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26",
-  "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074530 | nonce=bd056c2fe2e2b826 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=b5af21f84770fcf1b2a60b283c6bf9feb6c4689a170e7c608228e74318e6e50215a274d9ad1ef71662b52c706c353f77409addd609315cffa47b479e0d4c741f | codex=CODEX_CINEMA_ARCA | entries=21 | merkle_root=db1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26 | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=0a0b57ff5be37f44d2441a0fe8e7b3c0294efc1ea207b6dec37e9a5527b157ad | sig=fc6ef8e8fcbb45b51f8dd2c69b30d4cbf4e6206626aff01202e64444766fa936d447b20a778265a40fc70cff01b459dbbb21e7f656e961cd6321cabf3f90bc03 -> emit=ATTEST_ARTIFACT\ndb1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26",
+  "codex_root_sha256": "ce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c",
+  "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074801 | nonce=b40a6207a0e6f810 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=b18bc5b6f7d5fee072f1703962bd1e5ad262fabcbe7aa913e83abfa9b99422136a8af6b956c9a4c9d0f231176eed8d4090869c9a8b627acb18d0f95f9c168adf | codex=CODEX_CINEMA_ARCA | entries=22 | merkle_root=ce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=a87e059e6319ec1ca85f346af3b05c86f35f854add5fd49309dcd14426825c46 | sig=bdc678a180a8843d4f2042c6c3a92d0eabd9384a56787a3a1c95904145dcd0cadc321358668dfae78e612da2ff972ba30efb0b9bef617822c6b54c9cf5bdee08 -> emit=ATTEST_ARTIFACT\nce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c",
   "entries": [
     {
       "file": "01_tron_ares_2025.md",
@@ -84,6 +84,12 @@
       "path": "analisis_peliculas/las_zapatillas_rojas.md",
       "sha256": "670814abaa345da0bb9b18b79830d23c6cef227fe07a5d7629858a2e8f2b45da",
       "signed_header": ""
+    },
+    {
+      "file": "marnie_1964_sanacion_achamoth.md",
+      "path": "analisis_peliculas/marnie_1964_sanacion_achamoth.md",
+      "sha256": "381915fbcf8e4cf434e539e722689ec81957f9d4c3d371beda7ec3d4da51a4b0",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074801 | nonce=00238296a7c83851 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=fe1d0c6953fdbd680773040475caed68e4981c81addf05b569be24565ef681c94f45e7c2f44596702687de95e319532d1e20814986da90c3b2c674a97ba81b3a | work=Marnie_1964 | clip_span=00m00s_01m00s | title_code=SANACION_DE_ACHAMOTH | mediator=Jesucristo | triad_1=Negra_Vieja | triad_2=Negra_Nueva | triad_3=Premenstrual | catalyst=Velo_Rojo_Catarsis_00m16s | outcome=SANACION_DEFINITIVA_DE_LA_HERIDA | refs=HER,DOC | agent=evangelista_v1 | sha256=f4b94972741162ddfdc210bd74cf6b2a42142cd61ec9f4be2a9f063f862e54f0 | sig=6e6d689e3ee31b271bc91d4ea0164fa1ba6c2e3edd0ada87d2bfb5d2e4edd7d75d300b52f040e60915e917163b7bdafae00b69555104ed07533e477a08a72f00 -> emit=OPEN_DIALOGUE"
     },
     {
       "file": "matilda.md",

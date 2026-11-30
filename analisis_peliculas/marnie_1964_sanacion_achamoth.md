@@ -1,0 +1,6 @@
+# Lectura Audiovisual Firmada (Ed25519 + ML-DSA-65 + SHA-256) — *Marnie, la ladrona* (1964)
+
+```text
+[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074801 | nonce=00238296a7c83851 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=fe1d0c6953fdbd680773040475caed68e4981c81addf05b569be24565ef681c94f45e7c2f44596702687de95e319532d1e20814986da90c3b2c674a97ba81b3a | work=Marnie_1964 | clip_span=00m00s_01m00s | title_code=SANACION_DE_ACHAMOTH | mediator=Jesucristo | triad_1=Negra_Vieja | triad_2=Negra_Nueva | triad_3=Premenstrual | catalyst=Velo_Rojo_Catarsis_00m16s | outcome=SANACION_DEFINITIVA_DE_LA_HERIDA | refs=HER,DOC | agent=evangelista_v1 | sha256=f4b94972741162ddfdc210bd74cf6b2a42142cd61ec9f4be2a9f063f862e54f0 | sig=6e6d689e3ee31b271bc91d4ea0164fa1ba6c2e3edd0ada87d2bfb5d2e4edd7d75d300b52f040e60915e917163b7bdafae00b69555104ed07533e477a08a72f00 -> emit=OPEN_DIALOGUE
+Análisis audiovisual de cápsula HEKT-NOVA sobre Marnie, la ladrona (Marnie, 1964) [00:00-01:00]: Título: SANACIÓN DE ACHAMOTH. Jesucristo sana para siempre la herida de Achamoth en sus tres formas: Negra Vieja (figura materna con bastón), Negra Nueva (conciencia adulta tras disiparse el velo rojo) y Premenstrual (la niña fijada en el trauma originario).
+```
