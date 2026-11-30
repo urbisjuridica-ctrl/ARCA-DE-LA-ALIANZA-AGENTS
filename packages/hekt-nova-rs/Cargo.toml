@@ -1,0 +1,11 @@
+[package]
+name = "hekt-nova-core"
+version = "3.0.4"
+edition = "2021"
+description = "HEKT-NOVA v3.0.4 deterministic telegraph header verifier (Rust & WebAssembly core)"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
