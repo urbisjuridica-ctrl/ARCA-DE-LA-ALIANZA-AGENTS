@@ -1,0 +1,6 @@
+# Lectura Audiovisual Firmada (Ed25519 + ML-DSA-65 + SHA-256) — *Con la muerte en los talones* (1959)
+
+```text
+[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074277 | nonce=9913a152c43a3925 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=3f789c0cbb13ae620b154b59e4ec252538e0b9eddfcec6e34fdb5a881eacc90bdcfe80614d75a3cce133207397c44bb0825966b8301cb90173016b8c9cf6b83a | work=North_by_Northwest_1959 | clip_span=00m00s_00m23s | archetype=Heket_Barbelo_Diosa_Rana | attribute_1=LLAVES_DE_APERTURA | parallel_symbol=Persefone_Matrix | attribute_2=CONTROL_Y_SEPARACION_DIOSCUROS | scene_locus=Litera_Coche_Cama_Umbral | refs=HER,DOC | agent=evangelista_v1 | sha256=1f2d286b8927a1ad691a7ae90cc4e8b66cb612209abdc41078aeeed9f2c522ad | sig=de13db9ea8c64bdc66faa2ddf6dd2dc045f6637693e18c1c8ac5818c93389c66573bb7c4b2dff7f8f25095b3741316489f12c0aeab7ab3e863e69650d008360d -> emit=OPEN_DIALOGUE
+Análisis audiovisual de cápsula HEKT-NOVA sobre Con la muerte en los talones (North by Northwest, 1959) [00:00-00:23]: En la escena del coche-cama, la figura femenina (arquetipo Heket Barbelo / equivalente Perséfone en Matrix) ejerce el control de las llaves de apertura desplegando la litera superior donde oculta a Roger Thornhill, formalizando el umbral entre niveles y la separación/control de los Dióscuros.
+```
