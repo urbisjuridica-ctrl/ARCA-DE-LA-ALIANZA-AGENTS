@@ -18,3 +18,14 @@ export function verifyHeaderSignature(unsignedHeader: string, sigHex: string, pu
 export function canonicalizeTextBytes(text: string): Buffer;
 export function verifySyntaxAndPolicy(raw: string): { status: string; reason: string };
 export function verifyMessage(message: string, opts?: VerifyOptions): VerificationOutcome;
+
+export interface HektMiddlewareOptions {
+  trustedKeys?: Record<string, string>;
+  expectedAudience?: string;
+  seenNonces?: Set<string>;
+  maxClockSkew?: number;
+}
+export function withHektNova<TReq, TRes>(
+  handler: (req: TReq, verification: VerificationResult, ...rest: unknown[]) => Promise<TRes> | TRes,
+  options?: HektMiddlewareOptions
+): (req: TReq, ...rest: unknown[]) => Promise<TRes>;

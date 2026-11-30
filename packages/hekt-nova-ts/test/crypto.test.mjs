@@ -1,3 +1,4 @@
+import { withHektNova } from "../src/verifier.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { verifyMessage, isValidEd25519PublicKeyHex, canonicalizeTextBytes } from "../src/verifier.mjs";
@@ -43,3 +44,22 @@ for (const tk of torsionKeys) {
 }
 
 console.log("TS Crypto Parity Suite PASSED (torsion, S<L, ts +-300/301, replay, SHA-256)");
+
+(async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+  const publicKeyHex = publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+  const privateKeyHex = privateKey.export({ type: "pkcs8", format: "der" }).subarray(-32).toString("hex");
+  const guarded = withHektNova(async (req, ver) => ({ ok: true, status: ver.status, task: req.task }), {
+    trustedKeys: { "ts-k1": publicKeyHex },
+    expectedAudience: "ts-prod",
+  });
+  await assert.rejects(() => guarded({ task: "x" }), /MISSING_HEKT_MESSAGE/);
+  const tsNow = Math.floor(Date.now() / 1000);
+  const unsigned = `[H::AUD] kid=ts-k1 | aud=ts-prod | ts=${tsNow} | nonce=tsnonce01 -> emit=VERIFY_TRACE`;
+  const sig = crypto.sign(null, Buffer.from(unsigned, "utf8"), privateKey).toString("hex");
+  const signed = unsigned.replace(" -> emit=", ` | sig=${sig} -> emit=`);
+  const out = await guarded({ task: "transfer", hektMessage: signed });
+  assert.equal(out.ok, true);
+  await assert.rejects(() => guarded({ task: "transfer", hektMessage: signed }), /REPLAY_DETECTED/);
+  console.log("TS withHektNova Middleware Suite PASSED");
+})();

@@ -109,3 +109,26 @@ export function verifyMessage(message, opts = {}) {
   if ("sha256" in fields) return { status: "VALID", reason: "VERIFIED_WITH_SHA256", domains: [dom], action };
   return { status: "WELL_FORMED", reason: "HEADER_SYNTAX_OK", domains: [dom], action };
 }
+
+export function withHektNova(handler, options = {}) {
+  const seenNonces = options.seenNonces || new Set();
+  return async function hektGuardedHandler(request, ...rest) {
+    const rawMsg = typeof request === "string" ? request : request?.hektMessage || request?.message;
+    if (typeof rawMsg !== "string" || !rawMsg.trim()) {
+      throw new Error("HEKT_FAIL_CLOSED:MISSING_HEKT_MESSAGE");
+    }
+    const nl = rawMsg.indexOf("\n");
+    const body = nl >= 0 ? rawMsg.slice(nl + 1) : "";
+    const res = verifyMessage(rawMsg, {
+      canonicalBytes: body ? new TextEncoder().encode(body.replace(/\r\n/g, "\n")) : undefined,
+      trustedKeys: options.trustedKeys,
+      expectedAudience: options.expectedAudience,
+      seenNonces,
+      maxClockSkew: options.maxClockSkew ?? 300,
+    });
+    if (res.status !== "VALID") {
+      throw new Error(`HEKT_FAIL_CLOSED:${res.reason}`);
+    }
+    return await handler(request, res, ...rest);
+  };
+}
