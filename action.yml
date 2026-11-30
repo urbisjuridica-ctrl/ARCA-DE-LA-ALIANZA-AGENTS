@@ -1,0 +1,31 @@
+name: "HEKT-NOVA v3.0.4 Deterministic Audit & Ed25519 Verifier"
+description: "Verify HEKT-NOVA v3.0.4 telegraph headers, Ed25519 signatures, and SHA-256 artifact digests fail-closed in CI/CD"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  header:
+    description: "HEKT-NOVA v3.0.4 header string"
+    required: true
+  artifact:
+    description: "Path to artifact file to verify against sha256="
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install HEKT-NOVA v3.0.4
+      shell: bash
+      run: pip install "${{ github.action_path }}[crypto]"
+    - name: Run hekt-verify fail-closed
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.artifact }}" ]; then
+          hekt-verify "${{ inputs.header }}" "${{ inputs.artifact }}"
+        else
+          hekt-verify "${{ inputs.header }}"
+        fi
