@@ -153,6 +153,38 @@ Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2ap
 | **B (A2A + HEKT-NOVA solo sintaxis)** | `1/5` (`20.0%`) | `0.145 ms` | `89.6` / `145.2` tok |
 | **C (A2A + HEKT-NOVA v3.0.4 Fail-Closed)** | **`5/5` (`100.0%`)** | **`6.555 ms`** | `89.6` / `145.2` tok |
 
+### Adopción Drop-in (3 líneas): Python, TypeScript y Sidecar Zero-Code
+
+Para integrar **HEKT-NOVA v3.0.4** en flujos multi-agente existentes sin reescribir tu arquitectura:
+
+* **Middleware Python (`@hekt_verified_node` / `@hekt_require_verified_input` para LangGraph, CrewAI y AutoGen):**
+  ```python
+  from hekt_nova import SignedAgentEmitter, hekt_verified_node, hekt_require_verified_input
+
+  emitter = SignedAgentEmitter("researcher", key_id="res-k1", audience="prod-graph")
+
+  @hekt_verified_node(emitter=emitter, domain="AUD", action="VERIFY_TRACE")
+  def producer_node(state): return {"claim": "EU AI Act Art. 12 verified"}
+
+  @hekt_require_verified_input(trusted_keys=emitter.trusted_keys, expected_audience="prod-graph")
+  def consumer_node(state): return {"accepted": state["claim"]}
+  ```
+* **Middleware TypeScript / Node.js (`withHektNova` en `@arca-agents/hekt-nova`):**
+  ```js
+  import { withHektNova } from "@arca-agents/hekt-nova";
+  const safeHandler = withHektNova(async (req, ver) => ({ ok: true, status: ver.status }), {
+    trustedKeys: { "ts-k1": publicKeyHex },
+    expectedAudience: "a2a-prod",
+  });
+  ```
+* **Sidecar Proxy HTTP transparente *Zero-Code* (`hekt-proxy` + `examples/docker-playground/`):**
+  ```bash
+  hekt-proxy --listen 0.0.0.0:8788 --upstream http://127.0.0.1:8000 --audience a2a-prod --kid demo-k1 --pubkey <ED25519_PUB_HEX>
+  ```
+* **Adaptadores Enterprise y Post-Cuánticos:**
+  * **RFC 7515 JWS `EdDSA` (*detached payload*) + JWK RFC 8037:** `hekt_nova/jws_adapter.py` (`hekt_to_detached_jws`, `verify_detached_jws_hekt`).
+  * **Perfil híbrido post-cuántico `Ed25519 + ML-DSA-65` (NIST FIPS 204):** `hekt_nova/pqc_hybrid.py` (`emit_hybrid_pqc_message`, `verify_hybrid_pqc_message`).
+
 ### Componentes principales
 * **Especificación de Notación (`SKILL.md`):** Gramática telegráfica `key=val` con 27 dominios cerrados (`45.3%` menos tokens que prosa equivalente en reportes recurrentes de estado, `320 -> 175 tokens`).
 * **Verificación e Integridad (`verificador_agentes.py`, `INTEGRIDAD.md`):** Auditoría estructural independiente y trazabilidad sin sobrescritura.
