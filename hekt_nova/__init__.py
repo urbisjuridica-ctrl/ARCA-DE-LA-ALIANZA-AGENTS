@@ -16,3 +16,5 @@ from hekt_nova.integrations import hekt_verified_node, hekt_require_verified_inp
 from hekt_nova.jws_adapter import ed25519_pubkey_to_jwk, hekt_to_detached_jws, verify_detached_jws_hekt
 
 from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
+
+from hekt_nova.delegation_chain import DelegationChainError, emit_root_delegation, extend_delegation_hop, verify_delegation_chain

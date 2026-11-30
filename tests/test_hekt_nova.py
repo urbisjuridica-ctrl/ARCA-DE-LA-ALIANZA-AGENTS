@@ -365,3 +365,38 @@ def test_transparent_sidecar_proxy_fail_closed():
     finally:
         proxy_srv.shutdown()
         legacy_srv.shutdown()
+
+def test_multi_hop_delegation_chain_and_anti_escalation():
+    import pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.delegation_chain import (
+        DelegationChainError,
+        emit_root_delegation,
+        extend_delegation_hop,
+        verify_delegation_chain,
+    )
+
+    orch = SignedAgentEmitter("orchestrator", key_id="orch-k1", audience="researcher")
+    res_agent = SignedAgentEmitter("researcher", key_id="res-k1", audience="auditor")
+    aud_agent = SignedAgentEmitter("auditor", key_id="aud-k1", audience="executor")
+    trust = {**orch.trusted_keys, **res_agent.trusted_keys, **aud_agent.trusted_keys}
+
+    # Hop 0 -> Hop 1 -> Hop 2 con reducción progresiva de alcance (scope)
+    c0 = emit_root_delegation(orch, "AUD", "VERIFY_TRACE", ["VERIFY_TRACE", "ATTEST_ARTIFACT"], body="Root task")
+    c1 = extend_delegation_hop(c0, res_agent, "AUD", "VERIFY_TRACE", delegated_scope=["VERIFY_TRACE"], body="Research step")
+    c2 = extend_delegation_hop(c1, aud_agent, "AUD", "VERIFY_TRACE", delegated_scope=["VERIFY_TRACE"], body="Final audit")
+
+    summary = verify_delegation_chain(c2, trusted_keys=trust, expected_audiences=["researcher", "auditor", "executor"])
+    assert summary["status"] == "VALID" and summary["hops"] == 3
+    assert summary["effective_scope"] == ["VERIFY_TRACE"]
+
+    # Bloqueo fail-closed si un eslabón intenta escalar privilegios (SCOPE_ESCALATION_REJECTED)
+    with pytest.raises(DelegationChainError) as exc_esc:
+        extend_delegation_hop(c1, aud_agent, "AUD", "ATTEST_ARTIFACT", delegated_scope=["VERIFY_TRACE", "ATTEST_ARTIFACT"])
+    assert exc_esc.value.reason == "SCOPE_ESCALATION_REJECTED"
+
+    # Bloqueo fail-closed si alguien sustituye un eslabón intermedio (PARENT_HASH_MISMATCH)
+    c0_alt = emit_root_delegation(orch, "AUD", "VERIFY_TRACE", ["VERIFY_TRACE"], body="Tampered root")
+    with pytest.raises(DelegationChainError) as exc_hash:
+        verify_delegation_chain([c0_alt[0], c1[1], c2[2]], trusted_keys=trust)
+    assert exc_hash.value.reason == "PARENT_HASH_MISMATCH"
