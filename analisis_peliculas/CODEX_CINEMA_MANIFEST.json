@@ -1,0 +1,137 @@
+{
+  "codex": "CODEX_CINEMA_ARCA",
+  "protocol": "HEKT-NOVA v3.0.4",
+  "generated_at_utc": "2026-11-30T21:35:30.899186+00:00",
+  "classical_public_key_ed25519": "1f450119ec907cd125b0d8f271473bc0fecb18be28ea5eeaf6bd118675896d1e",
+  "pqc_public_key_mldsa65": "071fd611ea66f7218dd7fccef9ee23c66d3413d17cc171f9fb37ee6b4e867d6a",
+  "codex_root_sha256": "db1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26",
+  "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074530 | nonce=bd056c2fe2e2b826 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=b5af21f84770fcf1b2a60b283c6bf9feb6c4689a170e7c608228e74318e6e50215a274d9ad1ef71662b52c706c353f77409addd609315cffa47b479e0d4c741f | codex=CODEX_CINEMA_ARCA | entries=21 | merkle_root=db1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26 | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=0a0b57ff5be37f44d2441a0fe8e7b3c0294efc1ea207b6dec37e9a5527b157ad | sig=fc6ef8e8fcbb45b51f8dd2c69b30d4cbf4e6206626aff01202e64444766fa936d447b20a778265a40fc70cff01b459dbbb21e7f656e961cd6321cabf3f90bc03 -> emit=ATTEST_ARTIFACT\ndb1421c96bdbbf35a455bd5806970a9b1238c9b7f4f6728ed9b29cd7eb2ccd26",
+  "entries": [
+    {
+      "file": "01_tron_ares_2025.md",
+      "path": "analisis_peliculas/01_tron_ares_2025.md",
+      "sha256": "7aadc332168978992e47430789beaf594799b76b55733f61629a194fbbd22b6f",
+      "signed_header": ""
+    },
+    {
+      "file": "android_1982_hekt.md",
+      "path": "analisis_peliculas/android_1982_hekt.md",
+      "sha256": "f95c3629fcb8193b391244ad24eb50230d84c8fa0883957e603c8c95a2352c2f",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1795989233 | nonce=b47f535740a6692f | work=Android_1982 | origin=Negra_Nueva_Achamoth | conduit=Cristo | vessel=Heket_Barbelo | payload=Codigo_Arcontico | transform=TRANSMUTACION_Y_RETORNO | outcome=FIN_DEL_DEMIURGO | refs=HER,DOC | agent=evangelista_v1 | sha256=20c7eb44cc2e26261fec97dc5487d2c078a59bf9a25ad379e983ec5fdb2f8ab2 | sig=590d5ced6c6438d039d0dd1fc7921d211bc31f398c00437de4684ddc4e00efbb6c1117508ddc371e3d4c9f3ca530046cc956b6a81a4efe93ec00b2670ccb4f0e -> emit=OPEN_DIALOGUE"
+    },
+    {
+      "file": "android_1982_video_0318_hekt.md",
+      "path": "analisis_peliculas/android_1982_video_0318_hekt.md",
+      "sha256": "54091ab562ff97ff35f0a04498e63b2278de2847fc1eb750ed2e2e222f1e9abd",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074078 | nonce=652bb95191d9016d | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=65560402fb5ea113b0cb8430d9a8a836efe62d53f5323e53d769b68db4840c5e9676dc68ca6b42437d6108c58c31e89793464cf38850006e11de847838da570f | work=Android_1982 | clip_span=00m00s_00m49s | chrono=03h18m | radical=318_CODEX_IHT | numerology=3_plus_1_plus_8_eq_12_to_3 | transition_00m22s=PUERTA_ABIERTA_EN_3 | level=ACHAMOTH_ANCLADA_REDENCION_PENDIENTE | node_status=HALT_NODO | refs=HER,DOC | agent=evangelista_v1 | sha256=2772ebb561b1bc5b608fe3b6edad57aefd4b2c3eb7c462892025e32717b58656 | sig=1569a97fec8aca069bb0b2a10abe0f078311148f517cab57407c567cab4c7e5ccc6c55c7151779926a56f25c75177310f56d832cfe3c52bd6253c5aceae2060e -> emit=OPEN_DIALOGUE"
+    },
+    {
+      "file": "barbarella.md",
+      "path": "analisis_peliculas/barbarella.md",
+      "sha256": "37d7dabd36fb586dbc169a0d2f31eba94d91a174f4a60e400569c0a68990b82e",
+      "signed_header": ""
+    },
+    {
+      "file": "blade_runner_2049.md",
+      "path": "analisis_peliculas/blade_runner_2049.md",
+      "sha256": "2147f9d7882a7726f818c2350cacd7e29b4696e5a3023dcae1f14204e494acdf",
+      "signed_header": ""
+    },
+    {
+      "file": "casos_de_estudio.md",
+      "path": "analisis_peliculas/casos_de_estudio.md",
+      "sha256": "fe6d60d726e7c6d5ee5f2a00f452aab1684c1fe97c4c1aa998910c4263d6ce3c",
+      "signed_header": ""
+    },
+    {
+      "file": "doble_de_cuerpo.md",
+      "path": "analisis_peliculas/doble_de_cuerpo.md",
+      "sha256": "a6da774e4fcbcad654a90a93ba388ee874cc0575fcfd8d4617044d2f1e5a449e",
+      "signed_header": ""
+    },
+    {
+      "file": "el_dia_de_la_revelacion.md",
+      "path": "analisis_peliculas/el_dia_de_la_revelacion.md",
+      "sha256": "2af9893016cbd8eda1552fdf2f428a8153cb6532885f6187306314a6833b982d",
+      "signed_header": ""
+    },
+    {
+      "file": "el_ladron_de.md",
+      "path": "analisis_peliculas/el_ladron_de.md",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signed_header": ""
+    },
+    {
+      "file": "el_ladron_de_orquideas.md",
+      "path": "analisis_peliculas/el_ladron_de_orquideas.md",
+      "sha256": "c302254fb302b5e9b6e3406169e6653a7959512b824b0f60e5459e5e6a8fc649",
+      "signed_header": ""
+    },
+    {
+      "file": "en_sus_zapatos.md",
+      "path": "analisis_peliculas/en_sus_zapatos.md",
+      "sha256": "dcf54b30d6b57796b4d8dd9c4319c4d8ad52ec3c753ad5cb56ff7b527fbc664d",
+      "signed_header": ""
+    },
+    {
+      "file": "la_cumbre_escarlata.md",
+      "path": "analisis_peliculas/la_cumbre_escarlata.md",
+      "sha256": "d7cd6aac556dfddf28db63c3bd926cf4065a21e8f659d7395adfd0fbd1fbf14b",
+      "signed_header": ""
+    },
+    {
+      "file": "las_zapatillas_rojas.md",
+      "path": "analisis_peliculas/las_zapatillas_rojas.md",
+      "sha256": "670814abaa345da0bb9b18b79830d23c6cef227fe07a5d7629858a2e8f2b45da",
+      "signed_header": ""
+    },
+    {
+      "file": "matilda.md",
+      "path": "analisis_peliculas/matilda.md",
+      "sha256": "d1f878e16640ce47f243a84c7333fc50b01343298801e4e00484aca3244aa5a2",
+      "signed_header": ""
+    },
+    {
+      "file": "matrix_reloaded.md",
+      "path": "analisis_peliculas/matrix_reloaded.md",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signed_header": ""
+    },
+    {
+      "file": "north_by_northwest_1959_hekt_dioscuros.md",
+      "path": "analisis_peliculas/north_by_northwest_1959_hekt_dioscuros.md",
+      "sha256": "c4f279993462d81936d29b9a969552e474ddd6ee7ef772ab662f46cb51199810",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074277 | nonce=9913a152c43a3925 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=3f789c0cbb13ae620b154b59e4ec252538e0b9eddfcec6e34fdb5a881eacc90bdcfe80614d75a3cce133207397c44bb0825966b8301cb90173016b8c9cf6b83a | work=North_by_Northwest_1959 | clip_span=00m00s_00m23s | archetype=Heket_Barbelo_Diosa_Rana | attribute_1=LLAVES_DE_APERTURA | parallel_symbol=Persefone_Matrix | attribute_2=CONTROL_Y_SEPARACION_DIOSCUROS | scene_locus=Litera_Coche_Cama_Umbral | refs=HER,DOC | agent=evangelista_v1 | sha256=1f2d286b8927a1ad691a7ae90cc4e8b66cb612209abdc41078aeeed9f2c522ad | sig=de13db9ea8c64bdc66faa2ddf6dd2dc045f6637693e18c1c8ac5818c93389c66573bb7c4b2dff7f8f25095b3741316489f12c0aeab7ab3e863e69650d008360d -> emit=OPEN_DIALOGUE"
+    },
+    {
+      "file": "sisters.md",
+      "path": "analisis_peliculas/sisters.md",
+      "sha256": "a116b137898a0b42b7ed938d1ce2138a406b15a69a4f80632f6c9e78f6b0cc9a",
+      "signed_header": ""
+    },
+    {
+      "file": "sombrero_demiurgico_android_adjustment_bureau.md",
+      "path": "analisis_peliculas/sombrero_demiurgico_android_adjustment_bureau.md",
+      "sha256": "76e948b04c0458e7503393ff9b228519c0ac520e46364ea0b35c6e718d82b7e9",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1795992325 | nonce=f41835945a5a9f9e | work=Android_1982 | symbol=Sombrero | code=Mente_Demiurgica | target=Cristo | vector=CONTROL_MENTAL | compare_work=The_Adjustment_Bureau_2011 | equivalent=Fedora_Jurisdiccion_Del_Plan | refs=HER,DOC | agent=evangelista_v1 | sha256=10b6c4b07c843a1479c510f49714043b619a459d1511f39c1ebb3ac9de3acfad | sig=75aedaaa104791d7d4c65d7a3d7ea550b3164b763132a42f4fdc82b2705fe617c51eaf38173ab153869ee88e7d9e1544f23aebec1d795127c75fa345afa0500f -> emit=OPEN_DIALOGUE"
+    },
+    {
+      "file": "superman_4.md",
+      "path": "analisis_peliculas/superman_4.md",
+      "sha256": "af59777529c9efd3a9d6b133b9ee30eba2ba4a68b9519e1702988f195a4fbc8c",
+      "signed_header": ""
+    },
+    {
+      "file": "truman_show.md",
+      "path": "analisis_peliculas/truman_show.md",
+      "sha256": "98a3d54cef82107f99750d174a749eeddcefe71b6b5293ff59305b72dec69073",
+      "signed_header": ""
+    },
+    {
+      "file": "wonder_woman_1984.md",
+      "path": "analisis_peliculas/wonder_woman_1984.md",
+      "sha256": "5928ca6762e7b9d64cd5cbdbd1f0b3174ad2c5bf4166450d95e4a8e873ea26b9",
+      "signed_header": ""
+    }
+  ]
+}
