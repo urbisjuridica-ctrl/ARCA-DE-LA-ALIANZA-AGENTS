@@ -184,6 +184,8 @@ Para integrar **HEKT-NOVA v3.0.4** en flujos multi-agente existentes sin reescri
 * **Adaptadores Enterprise y Post-Cuánticos:**
   * **RFC 7515 JWS `EdDSA` (*detached payload*) + JWK RFC 8037:** `hekt_nova/jws_adapter.py` (`hekt_to_detached_jws`, `verify_detached_jws_hekt`).
   * **Perfil híbrido post-cuántico `Ed25519 + ML-DSA-65` (NIST FIPS 204):** `hekt_nova/pqc_hybrid.py` (`emit_hybrid_pqc_message`, `verify_hybrid_pqc_message`).
+  * **Cifrado híbrido post-cuántico anclado al Códice del Arca (`X25519 + ML-KEM-768 + ChaCha20-Poly1305` + `HKDF-SHA3-512`):** `hekt_nova/pqc_cipher.py` (`encrypt_with_codex`, `decrypt_with_codex`) vincula cada sesión efímera al `CODEX_CINEMA_MANIFEST.json` (y Códice privado opcional) bajo firma híbrida `Ed25519 + ML-DSA-65`.
+  * **Cadenas de delegación multi-salto y núcleo Rust/WebAssembly:** `hekt_nova/delegation_chain.py` (`emit_root_delegation`, `extend_delegation_hop`, `verify_delegation_chain`) y `packages/hekt-nova-rs/` (`wasm32-unknown-unknown`).
 
 ### Componentes principales
 * **Especificación de Notación (`SKILL.md`):** Gramática telegráfica `key=val` con 27 dominios cerrados (`45.3%` menos tokens que prosa equivalente en reportes recurrentes de estado, `320 -> 175 tokens`).
