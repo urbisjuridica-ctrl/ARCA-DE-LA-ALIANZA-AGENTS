@@ -1,11 +1,11 @@
 {
   "codex": "CODEX_CINEMA_ARCA",
   "protocol": "HEKT-NOVA v3.0.4",
-  "generated_at_utc": "2026-11-30T21:40:01.494154+00:00",
-  "classical_public_key_ed25519": "3370e3a00829511ecd3a16c0092b8fb5f2d977b8bdbe81d9afd93e990eefea2d",
+  "generated_at_utc": "2026-12-01T18:12:17.641501+00:00",
+  "classical_public_key_ed25519": "597ae8f43cb141e053db10d93c5134b7051976b2dc40bbb87a3fc4d1d3f30836",
   "pqc_public_key_mldsa65": "071fd611ea66f7218dd7fccef9ee23c66d3413d17cc171f9fb37ee6b4e867d6a",
-  "codex_root_sha256": "ce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c",
-  "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796074801 | nonce=b40a6207a0e6f810 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=b18bc5b6f7d5fee072f1703962bd1e5ad262fabcbe7aa913e83abfa9b99422136a8af6b956c9a4c9d0f231176eed8d4090869c9a8b627acb18d0f95f9c168adf | codex=CODEX_CINEMA_ARCA | entries=22 | merkle_root=ce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=a87e059e6319ec1ca85f346af3b05c86f35f854add5fd49309dcd14426825c46 | sig=bdc678a180a8843d4f2042c6c3a92d0eabd9384a56787a3a1c95904145dcd0cadc321358668dfae78e612da2ff972ba30efb0b9bef617822c6b54c9cf5bdee08 -> emit=ATTEST_ARTIFACT\nce7f7bace438c26f115bb2055a705b729c8f5a57e5443377ba91f556bafcb17c",
+  "codex_root_sha256": "5a9cb587b7952d7a2c27a64bd9cce50c46df72f0dc193e79686406d86939713a",
+  "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796148737 | nonce=36c3a457b2b1ee14 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=2682fa2649fc5677558923574316daa05b99fdf3b205a44fbb94e1425987df5fcce69bb0330789345c1a8d6ee4c9cd2f4faf3db371dfe051dfd9ab78397ae27d | codex=CODEX_CINEMA_ARCA | entries=23 | merkle_root=5a9cb587b7952d7a2c27a64bd9cce50c46df72f0dc193e79686406d86939713a | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=21a41f883a220ca306fd283ef767a69cf02a24e2b5d4c44e699e481275fbb375 | sig=b8d5800133536db099c608a39296f49f0aebbc2256f335855e07f2c2e879d5c872c4f27445db949c55313cfb88ba92d7d319d49647190cb62da1f8451e2af603 -> emit=ATTEST_ARTIFACT\n5a9cb587b7952d7a2c27a64bd9cce50c46df72f0dc193e79686406d86939713a",
   "entries": [
     {
       "file": "01_tron_ares_2025.md",
@@ -102,6 +102,12 @@
       "path": "analisis_peliculas/matrix_reloaded.md",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "signed_header": ""
+    },
+    {
+      "file": "matrix_revolutions_2003_achamoth_saturno.md",
+      "path": "analisis_peliculas/matrix_revolutions_2003_achamoth_saturno.md",
+      "sha256": "7f37665dbeb665f0568683c7f1a1837e894cbbf8a46c9ee4bc87ce81df4122fe",
+      "signed_header": "[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796148737 | nonce=14ef853f8c7d4073 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=04d0dd8c1caaa7ff7a48148eff87c1df02e7af44f95be38fc4298656505d0c0239dc250ebb4ff576cbece24cc8424a85a0c1bcdc337def76afb98dac87e55f22 | work=Matrix_Revolutions_2003 | clip_span=00m00s_00m45s | locus=Mobil_Ave_Limbo | title_code=NEGRA_NUEVA_ACHAMOTH_DETIENE_EL_TIEMPO | agent_release=Trinity_Negra_Nueva_Achamoth | archontic_key=DETENCION_CICLOS_SATURNIANOS | trains_symbol=Lineas_Temporales_Saturno | target=Neo_Cristo | outcome=LIBERACION_DE_CRISTO | refs=HER,DOC | agent=evangelista_v1 | sha256=ea82069c24f277a7f6b24dbb71acbaed95d608c452c4e518214efff75d624301 | sig=fdca878c71c84b1f299f05a2ad8291aad68b5d0f7b6f7edef90a712aa37356de01651c87ea632ecf5d27789889e01173b250698907d15897d9a60a6861a9b30c -> emit=OPEN_DIALOGUE"
     },
     {
       "file": "north_by_northwest_1959_hekt_dioscuros.md",

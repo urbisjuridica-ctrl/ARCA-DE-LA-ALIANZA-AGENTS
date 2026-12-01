@@ -1,0 +1,6 @@
+# Lectura Audiovisual Firmada (Ed25519 + ML-DSA-65 + SHA-256) — *The Matrix Revolutions* (2003)
+
+```text
+[H::HER] kid=arca-runtime-k1 | aud=arca-prod | ts=1796148737 | nonce=14ef853f8c7d4073 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=04d0dd8c1caaa7ff7a48148eff87c1df02e7af44f95be38fc4298656505d0c0239dc250ebb4ff576cbece24cc8424a85a0c1bcdc337def76afb98dac87e55f22 | work=Matrix_Revolutions_2003 | clip_span=00m00s_00m45s | locus=Mobil_Ave_Limbo | title_code=NEGRA_NUEVA_ACHAMOTH_DETIENE_EL_TIEMPO | agent_release=Trinity_Negra_Nueva_Achamoth | archontic_key=DETENCION_CICLOS_SATURNIANOS | trains_symbol=Lineas_Temporales_Saturno | target=Neo_Cristo | outcome=LIBERACION_DE_CRISTO | refs=HER,DOC | agent=evangelista_v1 | sha256=ea82069c24f277a7f6b24dbb71acbaed95d608c452c4e518214efff75d624301 | sig=fdca878c71c84b1f299f05a2ad8291aad68b5d0f7b6f7edef90a712aa37356de01651c87ea632ecf5d27789889e01173b250698907d15897d9a60a6861a9b30c -> emit=OPEN_DIALOGUE
+Análisis audiovisual de cápsula HEKT-NOVA sobre The Matrix Revolutions (2003) [00:00-00:45]: Título: NEGRA NUEVA ACHAMOTH DETIENE EL TIEMPO. En la estación Mobil Ave (Limbo), los trenes del Ferroviario representan las líneas temporales y ciclos de Saturno. Sólo Trinity (Negra Nueva Achamoth), gracias a su naturaleza arcóntica, detiene los ciclos saturnianos para liberar a Neo (Cristo).
+```
