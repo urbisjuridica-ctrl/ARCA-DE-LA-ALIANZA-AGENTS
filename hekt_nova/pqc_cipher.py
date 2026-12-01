@@ -235,3 +235,15 @@ def decrypt_with_codex(
         "codex_root": codex_root,
         "plaintext": pt_bytes.decode("utf-8"),
     }
+
+
+def generate_mlkem768_keypair_hex() -> Tuple[str, str]:
+    """Genera un par de claves NIST FIPS 203 (ML-KEM-768) real usando liboqs."""
+    try:
+        import oqs  # type: ignore
+        with oqs.KeyEncapsulation("ML-KEM-768") as kem:
+            pub = kem.generate_keypair()
+            priv = kem.export_secret_key()
+            return priv.hex(), pub.hex()
+    except Exception as exc:
+        raise CodexCipherError(f"ML_KEM_KEYGEN_UNAVAILABLE:{exc}")

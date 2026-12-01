@@ -120,3 +120,36 @@ def verify_hybrid_pqc_message(
     if not pqc_backend.verify(binding, pq_sig, trusted_pqc_keys[pq_kid]):
         raise PermissionError("INVALID_PQC_SIGNATURE")
     return classical_res
+
+
+def is_liboqs_available() -> bool:
+    try:
+        import oqs  # type: ignore
+        return hasattr(oqs, "Signature") and hasattr(oqs, "KeyEncapsulation")
+    except Exception:
+        return False
+
+def generate_mldsa65_keypair_hex() -> tuple[str, str]:
+    """Genera un par de claves NIST FIPS 204 (ML-DSA-65) real usando liboqs."""
+    import oqs  # type: ignore
+    with oqs.Signature("ML-DSA-65") as signer:
+        pub = signer.generate_keypair()
+        priv = signer.export_secret_key()
+        return priv.hex(), pub.hex()
+
+def create_native_mldsa65_backend(secret_key_hex: Optional[str] = None) -> HybridPqcBackend:
+    """Crea un HybridPqcBackend conectado directamente a liboqs ML-DSA-65 (NIST FIPS 204)."""
+    import oqs  # type: ignore
+    sk_bytes = bytes.fromhex(secret_key_hex) if secret_key_hex else None
+
+    def _sign(msg: bytes) -> bytes:
+        if sk_bytes is None:
+            raise PermissionError("ML_DSA_65_SECRET_KEY_REQUIRED")
+        with oqs.Signature("ML-DSA-65", secret_key=sk_bytes) as signer:
+            return signer.sign(msg)
+
+    def _verify(msg: bytes, sig: bytes, pk: bytes) -> bool:
+        with oqs.Signature("ML-DSA-65") as verifier:
+            return bool(verifier.verify(msg, sig, pk))
+
+    return HybridPqcBackend(algorithm="ML-DSA-65", sign_fn=_sign, verify_fn=_verify)

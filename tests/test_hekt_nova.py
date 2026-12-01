@@ -477,3 +477,50 @@ def test_post_quantum_codex_hybrid_cipher(tmp_path):
             seen_nonces=set(),
         )
     assert exc.value.reason == "CODEX_ROOT_HASH_TAMPERED"
+
+def test_native_liboqs_nist_fips_roundtrip():
+    import pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.pqc_hybrid import is_liboqs_available, generate_mldsa65_keypair_hex, create_native_mldsa65_backend
+    from hekt_nova.pqc_cipher import (
+        HybridKemBackend,
+        generate_x25519_keypair_hex,
+        generate_mlkem768_keypair_hex,
+        encrypt_with_codex,
+        decrypt_with_codex,
+    )
+
+    if not is_liboqs_available():
+        pytest.skip("liboqs native C library not installed on this runner")
+
+    dsa_priv, dsa_pub = generate_mldsa65_keypair_hex()
+    kem_priv, kem_pub = generate_mlkem768_keypair_hex()
+    x_priv, x_pub = generate_x25519_keypair_hex()
+
+    sig_backend = create_native_mldsa65_backend(dsa_priv)
+    kem_backend = HybridKemBackend(algorithm="ML-KEM-768")
+    sender = SignedAgentEmitter("arca_pqc_node", key_id="ed-live", audience="arca_vault")
+
+    sealed = encrypt_with_codex(
+        plaintext="Prueba real NIST FIPS 203 ML-KEM-768 + FIPS 204 ML-DSA-65 + Codice Arca.",
+        codex_entry_file="00_ONTOLOGICAL_CORRECTION_ACHAMOTH.md",
+        recipient_x25519_pub_hex=x_pub,
+        recipient_kem_pub_hex=kem_pub,
+        classical_emitter=sender,
+        pqc_sig_backend=sig_backend,
+        pqc_sig_priv_hex=dsa_priv,
+        pqc_sig_kid="mldsa-live",
+        kem_backend=kem_backend,
+    )
+    out = decrypt_with_codex(
+        sealed["message"],
+        recipient_x25519_priv_hex=x_priv,
+        recipient_kem_priv_hex=kem_priv,
+        trusted_classical_keys=sender.trusted_keys,
+        trusted_pqc_sig_keys={"mldsa-live": dsa_pub},
+        pqc_sig_backend=sig_backend,
+        kem_backend=kem_backend,
+        expected_audience="arca_vault",
+    )
+    assert out["status"] == "VALID"
+    assert "ML-KEM-768" in out["plaintext"]
