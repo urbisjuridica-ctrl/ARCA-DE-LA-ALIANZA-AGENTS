@@ -25,7 +25,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-  "cryptography>=42.0.0",
+  "cryptography>=42.0.0", "kyber-py>=1.0.0", "dilithium-py>=1.0.0",
 ]
 
 [project.urls]

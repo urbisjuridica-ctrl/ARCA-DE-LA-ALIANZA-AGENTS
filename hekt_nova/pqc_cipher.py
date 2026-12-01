@@ -35,10 +35,14 @@ class HybridKemBackend:
             ct, ss = self._encapsulate_fn(pk)
             return ct.hex(), ss
         try:
-            import oqs  # type: ignore
-            with oqs.KeyEncapsulation(self.algorithm) as kem:
-                ct, ss = kem.encap_secret(pk)
-                return ct.hex(), ss
+            if os.getenv("HEKT_USE_LIBOQS") == "1":
+                import oqs  # type: ignore
+                with oqs.KeyEncapsulation(self.algorithm) as kem:
+                    ct, ss = kem.encap_secret(pk)
+                    return ct.hex(), ss
+            from kyber_py.ml_kem import ML_KEM_768  # type: ignore
+            ss, ct = ML_KEM_768.encaps(pk)
+            return ct.hex(), ss
         except Exception as exc:
             raise CodexCipherError(f"ML_KEM_BACKEND_UNAVAILABLE:{exc}")
 
@@ -48,9 +52,12 @@ class HybridKemBackend:
         if self._decapsulate_fn is not None:
             return self._decapsulate_fn(ct, sk)
         try:
-            import oqs  # type: ignore
-            with oqs.KeyEncapsulation(self.algorithm, secret_key=sk) as kem:
-                return kem.decap_secret(ct)
+            if os.getenv("HEKT_USE_LIBOQS") == "1":
+                import oqs  # type: ignore
+                with oqs.KeyEncapsulation(self.algorithm, secret_key=sk) as kem:
+                    return kem.decap_secret(ct)
+            from kyber_py.ml_kem import ML_KEM_768  # type: ignore
+            return ML_KEM_768.decaps(sk, ct)
         except Exception as exc:
             raise CodexCipherError(f"ML_KEM_BACKEND_UNAVAILABLE:{exc}")
 
@@ -238,12 +245,15 @@ def decrypt_with_codex(
 
 
 def generate_mlkem768_keypair_hex() -> Tuple[str, str]:
-    """Genera un par de claves NIST FIPS 203 (ML-KEM-768) real usando liboqs."""
+    """Genera un par de claves NIST FIPS 203 (ML-KEM-768) real (kyber-py / liboqs)."""
     try:
-        import oqs  # type: ignore
-        with oqs.KeyEncapsulation("ML-KEM-768") as kem:
-            pub = kem.generate_keypair()
-            priv = kem.export_secret_key()
-            return priv.hex(), pub.hex()
+        if os.getenv("HEKT_USE_LIBOQS") == "1":
+            import oqs  # type: ignore
+            with oqs.KeyEncapsulation("ML-KEM-768") as kem:
+                pub = kem.generate_keypair()
+                return kem.export_secret_key().hex(), pub.hex()
+        from kyber_py.ml_kem import ML_KEM_768  # type: ignore
+        pub, priv = ML_KEM_768.keygen()
+        return priv.hex(), pub.hex()
     except Exception as exc:
         raise CodexCipherError(f"ML_KEM_KEYGEN_UNAVAILABLE:{exc}")

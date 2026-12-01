@@ -1,3 +1,4 @@
+import os
 from typing import Any, Callable, Dict, Optional, Set, Tuple
 from hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
 from hekt_nova.agent_runtime import SignedAgentEmitter
@@ -124,32 +125,43 @@ def verify_hybrid_pqc_message(
 
 def is_liboqs_available() -> bool:
     try:
-        import oqs  # type: ignore
-        return hasattr(oqs, "Signature") and hasattr(oqs, "KeyEncapsulation")
+        from dilithium_py.ml_dsa import ML_DSA_65  # type: ignore
+        from kyber_py.ml_kem import ML_KEM_768  # type: ignore
+        return True
     except Exception:
         return False
 
 def generate_mldsa65_keypair_hex() -> tuple[str, str]:
-    """Genera un par de claves NIST FIPS 204 (ML-DSA-65) real usando liboqs."""
-    import oqs  # type: ignore
-    with oqs.Signature("ML-DSA-65") as signer:
-        pub = signer.generate_keypair()
-        priv = signer.export_secret_key()
-        return priv.hex(), pub.hex()
+    """Genera un par de claves NIST FIPS 204 (ML-DSA-65) real (dilithium-py / liboqs)."""
+    if os.getenv("HEKT_USE_LIBOQS") == "1":
+        import oqs  # type: ignore
+        with oqs.Signature("ML-DSA-65") as signer:
+            pub = signer.generate_keypair()
+            return signer.export_secret_key().hex(), pub.hex()
+    from dilithium_py.ml_dsa import ML_DSA_65  # type: ignore
+    pub, priv = ML_DSA_65.keygen()
+    return priv.hex(), pub.hex()
 
 def create_native_mldsa65_backend(secret_key_hex: Optional[str] = None) -> HybridPqcBackend:
-    """Crea un HybridPqcBackend conectado directamente a liboqs ML-DSA-65 (NIST FIPS 204)."""
-    import oqs  # type: ignore
+    """Crea un HybridPqcBackend conectado a NIST FIPS 204 ML-DSA-65 real (dilithium-py / liboqs)."""
     sk_bytes = bytes.fromhex(secret_key_hex) if secret_key_hex else None
 
     def _sign(msg: bytes) -> bytes:
         if sk_bytes is None:
             raise PermissionError("ML_DSA_65_SECRET_KEY_REQUIRED")
-        with oqs.Signature("ML-DSA-65", secret_key=sk_bytes) as signer:
-            return signer.sign(msg)
+        if os.getenv("HEKT_USE_LIBOQS") == "1":
+            import oqs  # type: ignore
+            with oqs.Signature("ML-DSA-65", secret_key=sk_bytes) as signer:
+                return signer.sign(msg)
+        from dilithium_py.ml_dsa import ML_DSA_65  # type: ignore
+        return ML_DSA_65.sign(sk_bytes, msg)
 
     def _verify(msg: bytes, sig: bytes, pk: bytes) -> bool:
-        with oqs.Signature("ML-DSA-65") as verifier:
-            return bool(verifier.verify(msg, sig, pk))
+        if os.getenv("HEKT_USE_LIBOQS") == "1":
+            import oqs  # type: ignore
+            with oqs.Signature("ML-DSA-65") as verifier:
+                return bool(verifier.verify(msg, sig, pk))
+        from dilithium_py.ml_dsa import ML_DSA_65  # type: ignore
+        return bool(ML_DSA_65.verify(pk, msg, sig))
 
     return HybridPqcBackend(algorithm="ML-DSA-65", sign_fn=_sign, verify_fn=_verify)

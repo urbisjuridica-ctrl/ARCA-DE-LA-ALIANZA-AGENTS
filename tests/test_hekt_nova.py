@@ -503,7 +503,7 @@ def test_native_liboqs_nist_fips_roundtrip():
 
     sealed = encrypt_with_codex(
         plaintext="Prueba real NIST FIPS 203 ML-KEM-768 + FIPS 204 ML-DSA-65 + Codice Arca.",
-        codex_entry_file="00_ONTOLOGICAL_CORRECTION_ACHAMOTH.md",
+        codex_entry_file="marnie_1964_sanacion_achamoth.md",
         recipient_x25519_pub_hex=x_pub,
         recipient_kem_pub_hex=kem_pub,
         classical_emitter=sender,
