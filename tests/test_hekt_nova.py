@@ -400,3 +400,80 @@ def test_multi_hop_delegation_chain_and_anti_escalation():
     with pytest.raises(DelegationChainError) as exc_hash:
         verify_delegation_chain([c0_alt[0], c1[1], c2[2]], trusted_keys=trust)
     assert exc_hash.value.reason == "PARENT_HASH_MISMATCH"
+
+def test_post_quantum_codex_hybrid_cipher(tmp_path):
+    import hashlib, hmac, json, os, pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.pqc_hybrid import HybridPqcBackend
+    from hekt_nova.pqc_cipher import (
+        CodexCipherError,
+        HybridKemBackend,
+        generate_x25519_keypair_hex,
+        encrypt_with_codex,
+        decrypt_with_codex,
+    )
+
+    sig_sk = b"test-ml-dsa-65-seed-material-32b"
+    sig_pk = hashlib.sha256(sig_sk).hexdigest()
+    sig_backend = HybridPqcBackend(
+        algorithm="ML-DSA-65",
+        sign_fn=lambda m: hmac.new(sig_sk, m, hashlib.sha512).digest(),
+        verify_fn=lambda m, s, pk: pk.hex() == sig_pk and hmac.compare_digest(s, hmac.new(sig_sk, m, hashlib.sha512).digest()),
+    )
+
+    kem_sk = b"recipient-ml-kem-768-secret-32b!"
+    kem_pk = hashlib.sha256(kem_sk).hexdigest()
+    def mock_encap(pk_bytes):
+        assert pk_bytes.hex() == kem_pk
+        eph = os.urandom(32)
+        ss = hashlib.sha256(eph + pk_bytes).digest()
+        return eph, ss
+    def mock_decap(ct_bytes, sk_bytes):
+        return hashlib.sha256(ct_bytes + hashlib.sha256(sk_bytes).digest()).digest()
+    kem_backend = HybridKemBackend(algorithm="ML-KEM-768", encapsulate_fn=mock_encap, decapsulate_fn=mock_decap)
+
+    rec_x_priv, rec_x_pub = generate_x25519_keypair_hex()
+    sender = SignedAgentEmitter("arca_node_a", key_id="ed-a1", audience="arca_node_b")
+
+    sealed = encrypt_with_codex(
+        plaintext="Directiva soberana cifrada bajo el arquetipo Marnie 1964.",
+        codex_entry_file="marnie_1964_sanacion_achamoth.md",
+        recipient_x25519_pub_hex=rec_x_pub,
+        recipient_kem_pub_hex=kem_pk,
+        classical_emitter=sender,
+        pqc_sig_backend=sig_backend,
+        pqc_sig_priv_hex=sig_sk.hex(),
+        pqc_sig_kid="pq-a1",
+        kem_backend=kem_backend,
+    )
+    out = decrypt_with_codex(
+        sealed["message"],
+        recipient_x25519_priv_hex=rec_x_priv,
+        recipient_kem_priv_hex=kem_sk.hex(),
+        trusted_classical_keys=sender.trusted_keys,
+        trusted_pqc_sig_keys={"pq-a1": sig_pk},
+        pqc_sig_backend=sig_backend,
+        kem_backend=kem_backend,
+        expected_audience="arca_node_b",
+    )
+    assert out["status"] == "VALID"
+    assert out["plaintext"] == "Directiva soberana cifrada bajo el arquetipo Marnie 1964."
+
+    bad_codex = tmp_path / "tampered_codex.json"
+    data = json.loads(open("analisis_peliculas/CODEX_CINEMA_MANIFEST.json", encoding="utf-8").read())
+    data["entries"][0]["sha256"] = "f" * 64
+    bad_codex.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CodexCipherError) as exc:
+        decrypt_with_codex(
+            sealed["message"],
+            recipient_x25519_priv_hex=rec_x_priv,
+            recipient_kem_priv_hex=kem_sk.hex(),
+            trusted_classical_keys=sender.trusted_keys,
+            trusted_pqc_sig_keys={"pq-a1": sig_pk},
+            pqc_sig_backend=sig_backend,
+            kem_backend=kem_backend,
+            codex_manifest_path=str(bad_codex),
+            expected_audience="arca_node_b",
+            seen_nonces=set(),
+        )
+    assert exc.value.reason == "CODEX_ROOT_HASH_TAMPERED"

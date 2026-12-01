@@ -18,3 +18,5 @@ from hekt_nova.jws_adapter import ed25519_pubkey_to_jwk, hekt_to_detached_jws, v
 from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
 
 from hekt_nova.delegation_chain import DelegationChainError, emit_root_delegation, extend_delegation_hop, verify_delegation_chain
+
+from hekt_nova.pqc_cipher import CodexCipherError, HybridKemBackend, generate_x25519_keypair_hex, encrypt_with_codex, decrypt_with_codex
