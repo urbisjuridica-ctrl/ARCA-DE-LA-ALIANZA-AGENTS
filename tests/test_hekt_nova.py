@@ -667,3 +667,41 @@ def test_sidecar_proxy_delegation_chain_and_aer1_endpoint(tmp_path):
     finally:
         px_srv.shutdown()
         up_srv.shutdown()
+
+def test_v305_retrospective_immutability_and_a2a_retries(tmp_path):
+    import json
+    from hekt_nova.aer1_adapter import ledger_row_to_aer1_receipt
+    from hekt_nova.e2e_vault_pipeline import _append_resolution_row
+    from reconciler_audit import record_unchecked_claim
+
+    ledger = tmp_path / "v305_immutability.jsonl"
+    cid = "claim-a2a-occ-01"
+
+    # 1. Ingreso inicial -> NOT_CHECKED ('not checked')
+    r0 = record_unchecked_claim("[H::AUD] task=occ1 -> emit=VERIFY_TRACE", claim_id=cid, ledger_path=str(ledger))
+    assert ledger_row_to_aer1_receipt(r0)["verification_status"] == "not checked"
+
+    # 2. Primera verificación externa -> MATCH ('verified')
+    r1 = _append_resolution_row(str(ledger), cid, "MATCH", "a" * 64, "b" * 64)
+    assert ledger_row_to_aer1_receipt(r1)["verification_status"] == "verified"
+
+    # 3. Intento posterior contradictorio sobre el mismo claim_id -> CONFLICT ('anomaly'), sin alterar r1
+    r2 = _append_resolution_row(str(ledger), cid, "MISMATCH", "a" * 64, "c" * 64)
+    rec2 = ledger_row_to_aer1_receipt(r2)
+    assert r2["verdict"] == "CONFLICT"
+    assert rec2["verification_status"] == "anomaly"
+    assert rec2["reason"] == "DUPLICATE_OR_CONFLICTING_RESOLUTION"
+
+    # Verificar que la resolución original en el ledger sigue intacta ('verified')
+    rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 3
+    assert ledger_row_to_aer1_receipt(rows[1])["verification_status"] == "verified"
+    assert ledger_row_to_aer1_receipt(rows[2])["verification_status"] == "anomaly"
+    assert rows[2]["prev_hash"] == rows[1]["row_hash"]
+
+    # 4. Reintento A2A como nueva ocurrencia vinculada (retry_of_claim_id)
+    r_retry = record_unchecked_claim("[H::AUD] task=occ1_retry -> emit=VERIFY_TRACE", claim_id="claim-a2a-occ-02", ledger_path=str(ledger))
+    r_retry["retry_of_claim_id"] = cid
+    retry_receipt = ledger_row_to_aer1_receipt(r_retry)
+    assert retry_receipt["verification_status"] == "not checked"
+    assert retry_receipt["retry_of_claim_id"] == cid

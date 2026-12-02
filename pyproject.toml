@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hekt-nova"
-version = "3.0.4"
+version = "3.0.5"
 description = "Fail-closed cryptographic message & A2A task verification protocol (Ed25519 + SHA-256 + atomic anti-replay)"
 readme = "README.md"
 requires-python = ">=3.10"

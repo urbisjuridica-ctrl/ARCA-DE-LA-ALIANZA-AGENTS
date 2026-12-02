@@ -1,6 +1,6 @@
-# HEKT-NOVA v3.0.4 <-> AER-1 State-Level Interoperability Mapping
+# HEKT-NOVA v3.0.5 <-> AER-1 State-Level Interoperability Mapping
 
-**Status:** Normative State-Machine Alignment Specification (`v3.0.4`)  
+**Status:** Normative State-Machine Alignment Specification (`v3.0.5`)  
 **Context:** A2A Operation-Level Execution Evidence & Audit Lifecycle (`a2aproject/A2A` Discussion)  
 **Core Invariant:** *An unchecked claim is an explicit, written, fail-closed state—never an absence and never rounded up to verified.*
 
@@ -12,11 +12,11 @@ When auditing multi-agent task lifecycles across independent specifications, the
 1. **A claim that never arrived**, and
 2. **A claim that arrived, was cryptographically bound, and has not yet been evaluated by an external verifier.**
 
-Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-machine level by enforcing that every admitted claim produces an explicit, non-destructive witness record before any external execution check runs.
+Both **HEKT-NOVA v3.0.5** and **AER-1** eliminate this ambiguity at the state-machine level by enforcing that every admitted claim produces an explicit, non-destructive witness record before any external execution check runs.
 
 ---
 
-## 2. Three Normative Properties (HEKT-NOVA v3.0.4)
+## 2. Three Normative Properties (HEKT-NOVA v3.0.5)
 
 1. **Fail-Closed Pre-Check Classification (`SPEC_v3_0_0.md`, `hekt_external_verifier.py`):**
    * When a message parses cleanly and passes `Ed25519` signature + canonical `sha256` payload binding, but has not yet been paired with external execution evidence, the verifier assigns the explicit classification **`UNVERIFIED`** (distinct from both `REJECTED` and `VALID`).
@@ -37,7 +37,7 @@ Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-ma
 
 ---
 
-## 3. One-to-One State Mapping Table (`HEKT-NOVA v3.0.4` <-> `AER-1`)
+## 3. One-to-One State Mapping Table (`HEKT-NOVA v3.0.5` <-> `AER-1`)
 
 | Lifecycle Phase | HEKT-NOVA Verifier State (`hekt_external_verifier.py`) | HEKT-NOVA Witness Ledger Verdict (`reconciler_audit.py`) | AER-1 Outcome Equivalent | Normative Semantics & Downstream Effect |
 | :--- | :--- | :--- | :--- | :--- |
@@ -70,3 +70,11 @@ Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-ma
 
 * **Sub-reason preservation under `"not checked"`:** When `ledger_row_to_aer1_receipt` maps `NOT_CHECKED`, `INCONCLUSIVE`, or `UNVERIFIED` to AER-1 `"not checked"`, it always preserves the explicit `reason` field (`MISSING_EXTERNAL_TRACE`, `UNVERIFIED_HEADER_ONLY`, etc.) so downstream auditors never lose diagnostic granularity.
 * **First-Resolution Precedence (No Silent Overwrite):** Once a `claim_id` transitions from `NOT_CHECKED` / `INCONCLUSIVE` to a terminal resolution (`MATCH` or `MISMATCH`), that resolution is immutable. Any subsequent attempt to append a second resolution for the same `claim_id` (whether duplicate or contradictory) is automatically recorded as an explicit anomaly row (`verdict="CONFLICT"`, `reason="DUPLICATE_OR_CONFLICTING_RESOLUTION"`, translated by `aer1_adapter.py` as `verification_status="anomaly"`) rather than altering the original verdict.
+
+
+---
+
+## 7. Retrospective Immutability & A2A Occurrence Retries (`v3.0.5`)
+
+* **Core ARCA Axiom (Non-Retroactive Ledger Anomalies):** *A ledger anomaly (`CONFLICT` / `LEDGER_ANOMALY` -> AER-1 `"anomaly"`) MUST NEVER retrospectively invalidate or alter the prior verified outcome (`MATCH` -> `"verified"`) of an original claim.* Both records coexist in the hash-chained ledger: the original claim remains `verified`, and the duplicate/conflicting event is isolated as an `anomaly`.
+* **A2A Occurrence & Retry Semantics (`retry_of_claim_id`):** When an agent retries an operation after an indeterminate or failed attempt, it MUST emit a new `claim_id` carrying `retry_of_claim_id=<prior_claim_id>` rather than reusing or mutating the prior claim identifier, preserving distinct occurrence evidence across A2A task retries.
