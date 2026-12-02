@@ -31,10 +31,19 @@ def _append_resolution_row(
     reason: Optional[str] = None,
 ) -> Dict[str, Any]:
     prev_hash = "0" * 64
+    prior_resolutions = []
     with open(ledger_path, "r", encoding="utf-8") as f:
         lines = [ln.strip() for ln in f if ln.strip()]
         if lines:
             prev_hash = json.loads(lines[-1]).get("row_hash", prev_hash)
+            for ln in lines:
+                rec = json.loads(ln)
+                if rec.get("claim_id") == claim_id and rec.get("verdict") in ("MATCH", "MISMATCH"):
+                    prior_resolutions.append(rec)
+
+    if prior_resolutions:
+        verdict = "MISMATCH"
+        reason = "DUPLICATE_OR_CONFLICTING_RESOLUTION"
 
     row: Dict[str, Any] = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

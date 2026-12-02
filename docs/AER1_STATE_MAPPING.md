@@ -61,3 +61,11 @@ Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-ma
 * **Trust Boundary (Claim vs. Check Independence):** The agent producing a `Claim` MUST NOT share signing keys (`kid`) or write permissions with the external verifier (`Check`) or the append-only `witness_ledger.jsonl`. In production deployments, verification runs either in an isolated sidecar proxy (`hekt-proxy`) or an external harness process outside the LLM execution sandbox.
 * **Minimal Core vs. Optional Extensions:** State-level AER-1 interoperability depends strictly on the minimal deterministic core (`hekt_external_verifier.py` + `reconciler_audit.py`: canonical SHA-256 digests, state classification, and hash-chained append-only ledger). Post-quantum signatures/ciphers (`pqc_hybrid.py`, `pqc_cipher.py`), JWS adapters, and multi-hop delegation chains are strictly optional extensions.
 * **Executable Reference Adapter:** `hekt_nova/aer1_adapter.py` (`ledger_row_to_aer1_receipt`) provides a deterministic Python translation layer mapping `INCONCLUSIVE` / `NOT_CHECKED` -> `"not checked"`, `MATCH` -> `"verified"`, and `MISMATCH` -> `"failed"`.
+
+
+---
+
+## 6. Duplicate & Conflicting Resolution Edge Cases
+
+* **Sub-reason preservation under `"not checked"`:** When `ledger_row_to_aer1_receipt` maps `NOT_CHECKED`, `INCONCLUSIVE`, or `UNVERIFIED` to AER-1 `"not checked"`, it always preserves the explicit `reason` field (`MISSING_EXTERNAL_TRACE`, `UNVERIFIED_HEADER_ONLY`, etc.) so downstream auditors never lose diagnostic granularity.
+* **First-Resolution Precedence (No Silent Overwrite):** Once a `claim_id` transitions from `NOT_CHECKED` / `INCONCLUSIVE` to a terminal resolution (`MATCH` or `MISMATCH`), that resolution is immutable. Any subsequent attempt to append a second resolution for the same `claim_id` (whether duplicate or contradictory) is automatically recorded as an explicit anomaly row (`verdict="MISMATCH"`, `reason="DUPLICATE_OR_CONFLICTING_RESOLUTION"`) rather than altering the original verdict.
