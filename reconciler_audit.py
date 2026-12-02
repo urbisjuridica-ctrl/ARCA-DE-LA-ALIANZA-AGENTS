@@ -176,3 +176,35 @@ if __name__ == "__main__":
 
     for r in (r_match, r_mismatch, r_undeclared, r_inconc):
         print(r["audit_header"])
+
+
+def record_unchecked_claim(
+    claim_header: str,
+    claim_id: str,
+    ledger_path: str = "witness_ledger.jsonl",
+) -> dict:
+    """Registra explícitamente en el ledger append-only un Claim que aterrizó antes de que corra ningún Check (verdict='NOT_CHECKED')."""
+    import hashlib, json, os
+    from datetime import datetime, timezone
+
+    prev_hash = "0" * 64
+    if os.path.exists(ledger_path):
+        with open(ledger_path, "r", encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+            if lines:
+                prev_hash = json.loads(lines[-1]).get("row_hash", prev_hash)
+
+    entry = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "claim_id": claim_id,
+        "verdict": "NOT_CHECKED",
+        "claim_sha256": hashlib.sha256(claim_header.encode("utf-8")).hexdigest(),
+        "check_sha256": None,
+        "prev_hash": prev_hash,
+    }
+    entry["row_hash"] = hashlib.sha256(
+        json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    with open(ledger_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, sort_keys=True) + "\n")
+    return entry

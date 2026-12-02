@@ -524,3 +524,74 @@ def test_native_liboqs_nist_fips_roundtrip():
     )
     assert out["status"] == "VALID"
     assert "ML-KEM-768" in out["plaintext"]
+
+def test_e2e_sovereign_vault_delegation_pqc_codex_and_aer1(tmp_path):
+    import json, pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.delegation_chain import emit_root_delegation, extend_delegation_hop
+    from hekt_nova.pqc_hybrid import generate_mldsa65_keypair_hex, create_native_mldsa65_backend
+    from hekt_nova.pqc_cipher import (
+        HybridKemBackend,
+        generate_x25519_keypair_hex,
+        generate_mlkem768_keypair_hex,
+    )
+    from hekt_nova.e2e_vault_pipeline import (
+        seal_delegated_codex_envelope,
+        process_delegated_codex_envelope,
+    )
+
+    # 1. Cadena multi-salto: Orquestador -> Auditor (con recorte de scope)
+    orch = SignedAgentEmitter("arca_orchestrator", key_id="orch-k1", audience="arca_auditor")
+    auditor = SignedAgentEmitter("arca_auditor", key_id="aud-k1", audience="arca_vault")
+    c0 = emit_root_delegation(orch, "AUD", "VERIFY_TRACE", ["VERIFY_TRACE", "ATTEST_ARTIFACT"], body="Init sovereign workflow")
+    c1 = extend_delegation_hop(c0, auditor, "AUD", "VERIFY_TRACE", delegated_scope=["VERIFY_TRACE"], body="Audit verified")
+
+    # 2. Claves reales post-cuánticas NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) + X25519
+    dsa_priv, dsa_pub = generate_mldsa65_keypair_hex()
+    kem_priv, kem_pub = generate_mlkem768_keypair_hex()
+    x_priv, x_pub = generate_x25519_keypair_hex()
+    sig_backend = create_native_mldsa65_backend(dsa_priv)
+    kem_backend = HybridKemBackend(algorithm="ML-KEM-768")
+
+    # 3. Empaquetar sobre cifrado anclado al Códice del Arca
+    envelope = seal_delegated_codex_envelope(
+        delegation_chain=c1,
+        secret_payload="Orden soberana cifrada E2E con delegación multi-salto y Códice.",
+        codex_entry_file="marnie_1964_sanacion_achamoth.md",
+        recipient_x25519_pub_hex=x_pub,
+        recipient_kem_pub_hex=kem_pub,
+        classical_emitter=auditor,
+        pqc_sig_backend=sig_backend,
+        pqc_sig_priv_hex=dsa_priv,
+        pqc_sig_kid="mldsa-e2e",
+        kem_backend=kem_backend,
+    )
+
+    # 4. Procesar en el nodo receptor con ledger append-only y recibos AER-1 ('not checked' -> 'verified')
+    ledger_file = tmp_path / "e2e_witness.jsonl"
+    trust = {**orch.trusted_keys, **auditor.trusted_keys}
+    res = process_delegated_codex_envelope(
+        envelope=envelope,
+        claim_id="e2e-claim-001",
+        ledger_path=str(ledger_file),
+        trusted_classical_keys=trust,
+        trusted_pqc_sig_keys={"mldsa-e2e": dsa_pub},
+        pqc_sig_backend=sig_backend,
+        kem_backend=kem_backend,
+        recipient_x25519_priv_hex=x_priv,
+        recipient_kem_priv_hex=kem_priv,
+        expected_chain_audiences=["arca_auditor", "arca_vault"],
+        expected_vault_audience="arca_vault",
+    )
+
+    assert res["status"] == "VALID"
+    assert res["delegation_hops"] == 2
+    assert res["effective_scope"] == ["VERIFY_TRACE"]
+    assert res["plaintext"] == "Orden soberana cifrada E2E con delegación multi-salto y Códice."
+    assert [r["verification_status"] for r in res["aer1_lifecycle"]] == ["not checked", "verified"]
+
+    rows = [json.loads(line) for line in ledger_file.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 2
+    assert rows[0]["verdict"] == "NOT_CHECKED"
+    assert rows[1]["verdict"] == "MATCH"
+    assert rows[1]["prev_hash"] == rows[0]["row_hash"]

@@ -23,3 +23,5 @@ from hekt_nova.pqc_cipher import CodexCipherError, HybridKemBackend, generate_x2
 
 from hekt_nova.pqc_hybrid import is_liboqs_available, generate_mldsa65_keypair_hex, create_native_mldsa65_backend
 from hekt_nova.pqc_cipher import generate_mlkem768_keypair_hex
+
+from hekt_nova.e2e_vault_pipeline import seal_delegated_codex_envelope, process_delegated_codex_envelope
