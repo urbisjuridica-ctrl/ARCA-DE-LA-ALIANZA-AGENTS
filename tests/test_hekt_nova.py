@@ -595,3 +595,75 @@ def test_e2e_sovereign_vault_delegation_pqc_codex_and_aer1(tmp_path):
     assert rows[0]["verdict"] == "NOT_CHECKED"
     assert rows[1]["verdict"] == "MATCH"
     assert rows[1]["prev_hash"] == rows[0]["row_hash"]
+
+def test_sidecar_proxy_delegation_chain_and_aer1_endpoint(tmp_path):
+    import json, pytest, threading, urllib.error, urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from hekt_nova.a2a_bridge import wrap_hekt_a2a_part
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.delegation_chain import emit_root_delegation, extend_delegation_hop
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    class UpstreamOK(BaseHTTPRequestHandler):
+        def log_message(self, *a): return
+        def do_POST(self):
+            raw = b'{"jsonrpc":"2.0","id":1,"result":{"status":"completed"}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    up_srv = ThreadingHTTPServer(("127.0.0.1", 0), UpstreamOK)
+    up_port = up_srv.server_address[1]
+    threading.Thread(target=up_srv.serve_forever, daemon=True).start()
+
+    orch = SignedAgentEmitter("orch_proxy", key_id="orch-k1", audience="aud_proxy")
+    aud = SignedAgentEmitter("aud_proxy", key_id="aud-k1", audience="sidecar-prod")
+    trust = {**orch.trusted_keys, **aud.trusted_keys}
+    ledger = tmp_path / "proxy_witness.jsonl"
+
+    px_srv = create_sidecar_server(
+        "127.0.0.1", 0, f"http://127.0.0.1:{up_port}",
+        trust, expected_audience="sidecar-prod", ledger_path=str(ledger),
+    )
+    px_port = px_srv.server_address[1]
+    threading.Thread(target=px_srv.serve_forever, daemon=True).start()
+
+    try:
+        c0 = emit_root_delegation(orch, "AUD", "VERIFY_TRACE", ["VERIFY_TRACE", "ATTEST_ARTIFACT"], body="Step 0")
+        c1 = extend_delegation_hop(c0, aud, "AUD", "VERIFY_TRACE", delegated_scope=["VERIFY_TRACE"], body="Step 1")
+        rpc_ok = {"jsonrpc": "2.0", "id": 1, "method": "tasks/send", "params": {"message": wrap_hekt_a2a_part(c1[1])}}
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{px_port}/a2a",
+            data=json.dumps(rpc_ok).encode("utf-8"),
+            headers={"X-HEKT-Chain": json.dumps(c1), "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.status == 200
+
+        aer1_res = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{px_port}/audit/aer1", timeout=10).read().decode())
+        assert aer1_res["spec"] == "AER-1" and aer1_res["count"] == 2
+        assert [r["verification_status"] for r in aer1_res["receipts"]] == ["not checked", "verified"]
+
+        c0_narrow = emit_root_delegation(orch, "AUD", "VERIFY_TRACE", ["VERIFY_TRACE"], body="Narrow")
+        fake_hop1 = aud.emit_verified(
+            "AUD", "ATTEST_ARTIFACT",
+            {"depth": "1", "parent_sha256": __import__("hashlib").sha256(c0_narrow[0].encode()).hexdigest(), "scope": "VERIFY_TRACE,ATTEST_ARTIFACT"},
+            body="Escalated",
+        )["message"]
+        bad_req = urllib.request.Request(
+            f"http://127.0.0.1:{px_port}/a2a",
+            data=json.dumps(rpc_ok).encode("utf-8"),
+            headers={"X-HEKT-Chain": json.dumps([c0_narrow[0], fake_hop1]), "Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(bad_req, timeout=10)
+        assert exc.value.code == 403
+        assert json.loads(exc.value.read().decode())["error"]["data"]["reason"] == "SCOPE_ESCALATION_REJECTED"
+    finally:
+        px_srv.shutdown()
+        up_srv.shutdown()

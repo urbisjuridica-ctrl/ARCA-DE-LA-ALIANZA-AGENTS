@@ -10,6 +10,10 @@ from hekt_external_verifier import parse_hekt_header
 from hekt_nova.agent_runtime import SignedAgentEmitter
 from hekt_nova.a2a_bridge import HEKT_A2A_MIME, verify_a2a_message, wrap_hekt_a2a_part
 from hekt_nova.nonce_store import SqliteNonceStore, ReserveResult
+from hekt_nova.aer1_adapter import ledger_row_to_aer1_receipt
+from hekt_nova.delegation_chain import verify_delegation_chain
+from hekt_nova.e2e_vault_pipeline import _append_resolution_row
+from reconciler_audit import record_unchecked_claim
 
 def create_sidecar_server(
     listen_host: str,
@@ -19,6 +23,7 @@ def create_sidecar_server(
     expected_audience: str,
     sqlite_db_path: str = ":memory:",
     outbound_emitter: Optional[SignedAgentEmitter] = None,
+    ledger_path: Optional[str] = None,
 ) -> ThreadingHTTPServer:
     """Sidecar HTTP transparente: verifica fail-closed tráfico A2A entrante antes de reenviarlo al agente local."""
     if sqlite_db_path == ":memory:":
@@ -41,6 +46,15 @@ def create_sidecar_server(
             self.wfile.write(raw)
 
         def do_GET(self):
+            if self.path == "/audit/aer1":
+                receipts = []
+                if ledger_path and os.path.exists(ledger_path):
+                    with open(ledger_path, "r", encoding="utf-8") as lf:
+                        for ln in lf:
+                            if ln.strip():
+                                receipts.append(ledger_row_to_aer1_receipt(json.loads(ln)))
+                self._send_json(200, {"spec": "AER-1", "count": len(receipts), "receipts": receipts})
+                return
             req = urllib.request.Request(f"{upstream_url.rstrip('/')}{self.path}", method="GET")
             try:
                 with urllib.request.urlopen(req, timeout=10) as resp:
@@ -56,6 +70,20 @@ def create_sidecar_server(
         def do_POST(self):
             rpc_id = None
             try:
+                chain_hdr = self.headers.get("X-HEKT-Chain", "").strip()
+                if chain_hdr:
+                    try:
+                        chain_items = json.loads(chain_hdr)
+                        verify_delegation_chain(chain_items, trusted_keys=trusted_keys, seen_nonces=set())
+                    except Exception as exc:
+                        reason = getattr(exc, "reason", str(exc))
+                        if ledger_path:
+                            cid = __import__("hashlib").sha256(chain_hdr.encode("utf-8")).hexdigest()[:16]
+                            first_hdr = str(chain_items[-1]).splitlines()[0] if isinstance(chain_items, list) and chain_items else "INVALID_CHAIN"
+                            record_unchecked_claim(claim_header=first_hdr, claim_id=cid, ledger_path=ledger_path)
+                            _append_resolution_row(ledger_path, cid, "MISMATCH", "0" * 64, "0" * 64, reason=reason)
+                        self._send_json(403, {"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": reason}}})
+                        return
                 if self.headers.get("Cookie"):
                     self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "COOKIE_AUTH_FORBIDDEN"}})
                     return
@@ -88,6 +116,11 @@ def create_sidecar_server(
                         })
                         return
 
+                if ledger_path:
+                    body_sha = __import__("hashlib").sha256(raw_body).hexdigest()
+                    cid = body_sha[:16]
+                    record_unchecked_claim(claim_header="A2A_VERIFIED_ENVELOPE", claim_id=cid, ledger_path=ledger_path)
+                    _append_resolution_row(ledger_path, cid, "MATCH", body_sha, body_sha)
                 req = urllib.request.Request(
                     f"{upstream_url.rstrip('/')}{self.path}",
                     data=raw_body,
