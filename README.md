@@ -139,6 +139,41 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
 - **Runtime Firmado (`hekt_nova.agent_runtime.SignedAgentEmitter`):** Conectado a `agente_evangelista.py` y `enjambre_aletheia.py`.
 
 
+### Commercial Protocol Interoperability Map (`MCP` + `A2A` + `ACP/HTTP` + `AER-1`)
+
+**HEKT-NOVA v3.0.4** does not compete to replace existing transport protocols; instead, it operates as a **cross-cutting, fail-closed cryptographic attestation and append-only audit layer** across all of them:
+
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│                   TRANSPORT & ORCHESTRATION LAYER                          │
+│     MCP (Tools/Data)   │   A2A (Agent ↔ Agent)   │   ACP / HTTP Sidecar    │
+└───────────┬────────────┴────────────┬────────────┴────────────┬────────────┘
+            │                         │                         │
+            ▼                         ▼                         ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│            HEKT-NOVA v3.0.4 CROSS-CUTTING SEAL (Fail-Closed)               │
+│  • Ed25519 + Subgroup + Anti-Replay (Sqlite/Redis) + Canonical SHA-256     │
+│  • Multi-Hop Anti-Escalation Delegation Chains (`delegation_chain.py`)     │
+│  • Post-Quantum Hybrid Attestation & Cipher (`ML-KEM-768` + `ML-DSA-65`)   │
+└────────────────────────────────────┬───────────────────────────────────────┘
+                                     │
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│         AUDIT & INTEROPERABLE RECEIPTS (`AER-1` State Mapping)             │
+│  • `NOT_CHECKED` / `INCONCLUSIVE` ──► AER-1 `"not checked"` (fail-closed)  │
+│  • `MATCH` ──► AER-1 `"verified"`   │   `MISMATCH` ──► AER-1 `"failed"`    │
+│  • `CONFLICT` ──► AER-1 `"anomaly"` (`docs/AER1_STATE_MAPPING.md`)         │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Standard / Ecosystem | Layer Solved | Integration in `HEKT-NOVA v3.0.4` |
+| :--- | :--- | :--- |
+| **MCP** *(Model Context Protocol)* | Agent ↔ Tools / Data | Native MCP server `hekt-mcp` (`hekt_nova/mcp_server.py`) |
+| **A2A** *(Agent-to-Agent)* | Agent ↔ Agent (Tasks & Agent Cards) | Optional `application/hekt-nova` extension (`hekt_nova/a2a_bridge.py`, `a2a_server.py`, `#2536`) |
+| **ACP / HTTP REST** | Enterprise orchestration & gateways | Zero-code HTTP sidecar proxy `hekt-proxy` (`hekt_nova/sidecar_proxy.py` + `GET /audit/aer1`) |
+| **AER-1** *(Execution Evidence)* | Operation evidence & lifecycle receipts | Verified 1-to-1 state mapping (`docs/AER1_STATE_MAPPING.md` + `hekt_nova/aer1_adapter.py`) |
+| **LangGraph / CrewAI / AutoGen** | Python & TypeScript multi-agent graphs | `@hekt_verified_node`, `@hekt_require_verified_input`, and `@arca-agents/hekt-nova` |
+
 ### Interoperabilidad A2A (Agent-to-Agent Protocol + HEKT-NOVA v3.0.4)
 
 Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2aproject/A2A/discussions/2536). HEKT-NOVA opera como extensión opcional (`required: false`, `mimeType: "application/hekt-nova"`) sobre el estándar **A2A**, separando el transporte de tareas (`tasks/send`, `tasks/get`) de la verificación criptográfica *fail-closed* (`Ed25519` + `SHA-256` + `SqliteNonceStore`):
