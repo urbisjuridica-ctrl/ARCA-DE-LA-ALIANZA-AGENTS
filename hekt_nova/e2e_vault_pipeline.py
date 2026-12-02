@@ -42,7 +42,7 @@ def _append_resolution_row(
                     prior_resolutions.append(rec)
 
     if prior_resolutions:
-        verdict = "MISMATCH"
+        verdict = "CONFLICT"
         reason = "DUPLICATE_OR_CONFLICTING_RESOLUTION"
 
     row: Dict[str, Any] = {

@@ -11,6 +11,7 @@ HEKT_TO_AER1_STATUS = {
     "MATCH": "verified",
     "MISMATCH": "failed",
     "REJECTED": "rejected",
+    "CONFLICT": "anomaly",
 }
 
 AER1_TO_HEKT_VERDICT = {
@@ -34,6 +35,6 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
         "receipt_hash": row.get("row_hash"),
         "timestamp_utc": row.get("timestamp_utc"),
     }
-    if aer1_status == "not checked":
-        receipt["reason"] = row.get("reason", "MISSING_EXTERNAL_TRACE")
+    if aer1_status in ("not checked", "anomaly"):
+        receipt["reason"] = row.get("reason", "MISSING_EXTERNAL_TRACE" if aer1_status == "not checked" else "DUPLICATE_OR_CONFLICTING_RESOLUTION")
     return receipt

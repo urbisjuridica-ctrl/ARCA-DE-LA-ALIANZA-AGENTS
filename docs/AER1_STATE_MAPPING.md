@@ -43,8 +43,9 @@ Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-ma
 | :--- | :--- | :--- | :--- | :--- |
 | **0. Malformed / Forged / Replay** | `REJECTED` | *(Rejected before ledger admission / `[H::ERR]`)* | Rejected / Invalid | Fails closed immediately (`INVALID_SIGNATURE`, `REPLAY_DETECTED`, `BODY_HASH_MISMATCH`). |
 | **1. Claim Landed, No Check Yet** | `UNVERIFIED` *(or `WELL_FORMED` if unsigned)* | `INCONCLUSIVE` (`reason="MISSING_EXTERNAL_TRACE"`) | **`"not checked"`** | Written, hash-chained row. Fails closed in `AUD`/`ETH`/`ERR`; never rounded up to verified. |
-| **2. External Check Matches Claim** | `VALID` | `MATCH` *(appended row for `claim_id`)* | Verified / Accepted | Appended after `INCONCLUSIVE`; confirms `Claim == Check` over canonical payload bytes. |
-| **3. External Check Contradicts Claim** | `REJECTED` / `[H::ERR]` | `MISMATCH` *(appended row for `claim_id`)* | Disputed / Failed Check | Appended after `INCONCLUSIVE`; preserves both the original claim and the discrepancy proof. |
+| **2. External Check Matches Claim** | `VALID` | `MATCH` *(appended row for `claim_id`)* | Verified (`verified`) | Appended after `INCONCLUSIVE`; confirms `Claim == Check` over canonical payload bytes. |
+| **3. External Check Contradicts Claim** | `REJECTED` / `[H::ERR]` | `MISMATCH` *(appended row for `claim_id`)* | Failed Check (`failed`) | Appended after `INCONCLUSIVE`; preserves both the original claim and the discrepancy proof. |
+| **4. Duplicate / Conflicting Second Resolution** | `[H::ERR]` | `CONFLICT` (`reason="DUPLICATE_OR_CONFLICTING_RESOLUTION"`) | Ledger Anomaly (`anomaly`) | Preserves the original `MATCH` / `MISMATCH` verdict intact without conflating ledger duplication with claim failure. |
 
 ---
 
@@ -68,4 +69,4 @@ Both **HEKT-NOVA v3.0.4** and **AER-1** eliminate this ambiguity at the state-ma
 ## 6. Duplicate & Conflicting Resolution Edge Cases
 
 * **Sub-reason preservation under `"not checked"`:** When `ledger_row_to_aer1_receipt` maps `NOT_CHECKED`, `INCONCLUSIVE`, or `UNVERIFIED` to AER-1 `"not checked"`, it always preserves the explicit `reason` field (`MISSING_EXTERNAL_TRACE`, `UNVERIFIED_HEADER_ONLY`, etc.) so downstream auditors never lose diagnostic granularity.
-* **First-Resolution Precedence (No Silent Overwrite):** Once a `claim_id` transitions from `NOT_CHECKED` / `INCONCLUSIVE` to a terminal resolution (`MATCH` or `MISMATCH`), that resolution is immutable. Any subsequent attempt to append a second resolution for the same `claim_id` (whether duplicate or contradictory) is automatically recorded as an explicit anomaly row (`verdict="MISMATCH"`, `reason="DUPLICATE_OR_CONFLICTING_RESOLUTION"`) rather than altering the original verdict.
+* **First-Resolution Precedence (No Silent Overwrite):** Once a `claim_id` transitions from `NOT_CHECKED` / `INCONCLUSIVE` to a terminal resolution (`MATCH` or `MISMATCH`), that resolution is immutable. Any subsequent attempt to append a second resolution for the same `claim_id` (whether duplicate or contradictory) is automatically recorded as an explicit anomaly row (`verdict="CONFLICT"`, `reason="DUPLICATE_OR_CONFLICTING_RESOLUTION"`, translated by `aer1_adapter.py` as `verification_status="anomaly"`) rather than altering the original verdict.
