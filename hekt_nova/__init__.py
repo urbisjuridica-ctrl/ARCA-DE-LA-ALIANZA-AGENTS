@@ -25,3 +25,5 @@ from hekt_nova.pqc_hybrid import is_liboqs_available, generate_mldsa65_keypair_h
 from hekt_nova.pqc_cipher import generate_mlkem768_keypair_hex
 
 from hekt_nova.e2e_vault_pipeline import seal_delegated_codex_envelope, process_delegated_codex_envelope
+
+from hekt_nova.key_history import KeyHistoryStore, verify_message_with_key_history

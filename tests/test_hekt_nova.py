@@ -705,3 +705,46 @@ def test_v305_retrospective_immutability_and_a2a_retries(tmp_path):
     retry_receipt = ledger_row_to_aer1_receipt(r_retry)
     assert retry_receipt["verification_status"] == "not checked"
     assert retry_receipt["retry_of_claim_id"] == cid
+
+def test_key_history_non_retroactive_revocation_and_anchor(tmp_path):
+    import json
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.key_history import KeyHistoryStore, verify_message_with_key_history
+
+    hist_file = tmp_path / "key_history.jsonl"
+    kh = KeyHistoryStore(str(hist_file))
+
+    emitter = SignedAgentEmitter("arca_signer", key_id="k-hist-1", audience="audit-vault")
+
+    # 1. Emitir mensaje legítimo antes de la revocación
+    msg_past = emitter.emit_verified("AUD", "VERIFY_TRACE", {"task": "historical_op"}, body="Work at t0")["message"]
+    signing_ts = int([p.split("=", 1)[1] for p in msg_past.splitlines()[0].split(" | ") if p.startswith("ts=")][0])
+
+    # 2. Registrar clave válida desde signing_ts - 100 y revocarla en signing_ts + 50 con compromiso sin anclaje externo
+    kh.register_key("k-hist-1", emitter.public_key_hex, valid_from_ts=signing_ts - 100, agent_id="arca_signer")
+    kh.revoke_key(
+        "k-hist-1",
+        revoked_at_ts=signing_ts + 50,
+        reason="KEY_COMPROMISE_REPORTED",
+        claimed_compromise_ts=signing_ts - 20,
+        external_anchor_sha256=None,
+    )
+
+    # 3. Verificar mensaje pasado: sigue VALID (revocación no retroactiva), ordenamiento de compromiso -> "not checked"
+    res_past = verify_message_with_key_history(msg_past, kh, expected_audience="audit-vault", seen_nonces=set())
+    assert res_past["status"] == "VALID"
+    assert res_past["key_history_view"]["key_status_at_ts"] == "ACTIVE_PRIOR_TO_REVOCATION"
+    assert res_past["key_history_view"]["compromise_ordering"] == "not checked"
+
+    # 4. Mensaje emitido en o después de la revocación -> REJECTED fail-closed
+    kh2 = KeyHistoryStore()
+    kh2.register_key("k-hist-1", emitter.public_key_hex, valid_from_ts=signing_ts - 100)
+    kh2.revoke_key("k-hist-1", revoked_at_ts=signing_ts)
+    res_after = verify_message_with_key_history(msg_past, kh2, expected_audience="audit-vault", seen_nonces=set())
+    assert res_after["status"] == "REJECTED"
+    assert res_after["reason"] == "KEY_REVOKED_AT_SIGNING_TIME"
+
+    # 5. Verificar cadena hash append-only en key_history.jsonl
+    rows = [json.loads(line) for line in hist_file.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 2
+    assert rows[1]["prev_hash"] == rows[0]["row_hash"]
