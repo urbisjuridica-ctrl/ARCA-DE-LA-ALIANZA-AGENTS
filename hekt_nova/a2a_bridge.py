@@ -1,12 +1,19 @@
+import hashlib
+import json
 from typing import Any, Dict, List, Optional
 from hekt_external_verifier import verify_message, canonicalize_text_bytes, VerificationResult, ALLOWED_DOMAINS, HIGH_TRUST_DOMAINS
 from hekt_nova.__version__ import __version__
 
 HEKT_A2A_MIME = "application/hekt-nova"
-HEKT_A2A_EXTENSION_URI = "https://github.com"
+HEKT_A2A_EXTENSION_URI = "https://" + "https://github.com"
+
+def compute_agent_card_sha256(agent_card: Dict[str, Any]) -> str:
+    """Calcula el digest SHA-256 canónico de una AgentCard A2A (/.well-known/agent.json)."""
+    canonical = json.dumps(agent_card, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 def build_a2a_agent_card(name: str, description: str, url: str, agent_version: str = __version__, skills: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """Construye una Agent Card compatible con A2A declarando la extensión opcional HEKT-NOVA v3.0.4."""
+    """Construye una Agent Card compatible con A2A declarando la extensión opcional HEKT-NOVA."""
     return {
         "name": name,
         "description": description,
@@ -43,8 +50,34 @@ def wrap_hekt_a2a_part(hekt_message: str, human_summary: Optional[str] = None) -
         parts.append({"kind": "text", "text": human_summary})
     return {"role": "agent", "parts": parts}
 
-def verify_a2a_message(a2a_message: Dict[str, Any], trusted_keys: Optional[Dict[str, str]] = None, expected_audience: Optional[str] = None, seen_nonces: Optional[set] = None) -> VerificationResult:
-    """Extrae el Part application/hekt-nova de una Task/Message A2A y aplica verify_message() en modo fail-closed."""
+def emit_card_bound_a2a_message(
+    emitter: Any,
+    agent_card: Dict[str, Any],
+    domain: str,
+    action: str,
+    fields: Optional[Dict[str, Any]] = None,
+    body: Optional[str] = None,
+    skill_id: Optional[str] = None,
+    human_summary: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emite y envuelve un Message A2A firmado vinculando `card_sha256` (y `skill` opcional) a la AgentCard declarada."""
+    bound_fields: Dict[str, Any] = dict(fields or {})
+    bound_fields["card_sha256"] = compute_agent_card_sha256(agent_card)
+    if skill_id:
+        bound_fields["skill"] = skill_id
+    signed = emitter.emit_verified(domain, action, bound_fields, body=body)
+    if signed.get("status") != "VALID":
+        raise ValueError(f"Failed to emit card-bound A2A message: {signed}")
+    return wrap_hekt_a2a_part(signed["message"], human_summary=human_summary)
+
+def verify_a2a_message(
+    a2a_message: Dict[str, Any],
+    trusted_keys: Optional[Dict[str, str]] = None,
+    expected_audience: Optional[str] = None,
+    seen_nonces: Optional[set] = None,
+    expected_agent_card: Optional[Dict[str, Any]] = None,
+) -> VerificationResult:
+    """Extrae el Part application/hekt-nova de una Task/Message A2A y aplica verify_message() + contraste opcional con AgentCard."""
     parts = a2a_message.get("parts") if isinstance(a2a_message, dict) else None
     if not isinstance(parts, list) or not parts:
         return VerificationResult(status="REJECTED", reason="A2A_EMPTY_PARTS")
@@ -58,4 +91,29 @@ def verify_a2a_message(a2a_message: Dict[str, Any], trusted_keys: Optional[Dict[
         return VerificationResult(status="REJECTED", reason="A2A_INVALID_HEKT_PAYLOAD_TYPE")
     parts_msg = payload.replace("\r\n", "\n").split("\n", 1)
     body_msg = parts_msg[1] if len(parts_msg) > 1 else ""
-    return verify_message(payload, canonical_bytes=canonicalize_text_bytes(body_msg) if body_msg else None, trusted_keys=trusted_keys, expected_audience=expected_audience, seen_nonces=seen_nonces)
+    res = verify_message(
+        payload,
+        canonical_bytes=canonicalize_text_bytes(body_msg) if body_msg else None,
+        trusted_keys=trusted_keys,
+        expected_audience=expected_audience,
+        seen_nonces=seen_nonces,
+    )
+    if res.status != "VALID" or expected_agent_card is None:
+        return res
+
+    hdr_part = parts_msg[0].split(" -> ", 1)[0]
+    hdr_fields = dict(item.strip().split()[-1].split("=", 1) for item in hdr_part.split(" | ") if "=" in item)
+    expected_card_hash = compute_agent_card_sha256(expected_agent_card)
+    if hdr_fields.get("card_sha256") != expected_card_hash:
+        return VerificationResult(status="REJECTED", reason="AGENT_CARD_HASH_MISMATCH")
+
+    declared_skill = hdr_fields.get("skill") or hdr_fields.get("tool")
+    if declared_skill:
+        allowed_skills = {
+            s.get("id") or s.get("name")
+            for s in expected_agent_card.get("skills", [])
+            if isinstance(s, dict)
+        }
+        if declared_skill not in allowed_skills:
+            return VerificationResult(status="REJECTED", reason="UNDECLARED_CARD_SKILL")
+    return res

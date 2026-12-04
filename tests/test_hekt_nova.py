@@ -787,3 +787,36 @@ def test_sidecar_proxy_shadow_audit_mode(tmp_path):
     finally:
         px.shutdown()
         up.shutdown()
+
+def test_a2a_agent_card_sha256_and_skill_binding():
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.a2a_bridge import build_a2a_agent_card, emit_card_bound_a2a_message, verify_a2a_message
+
+    card = build_a2a_agent_card(
+        name="ARCA Auditor",
+        description="Hermeneutic & cryptographic verifier",
+        url="https://example.org",
+        skills=[{"id": "verify_codex_entry", "name": "Verify Codex Entry"}],
+    )
+    emitter = SignedAgentEmitter("arca_auditor", key_id="k-card-1", audience="a2a-peer")
+
+    # 1. Emisión vinculada a card_sha256 + skill declarada -> VALID
+    msg_ok = emit_card_bound_a2a_message(
+        emitter, card, "AUD", "VERIFY_TRACE", {"run": "r1"}, body="Checked", skill_id="verify_codex_entry"
+    )
+    res_ok = verify_a2a_message(msg_ok, trusted_keys=emitter.trusted_keys, expected_audience="a2a-peer", seen_nonces=set(), expected_agent_card=card)
+    assert res_ok.status == "VALID"
+
+    # 2. Si la AgentCard esperada difiere (capacidad alterada) -> AGENT_CARD_HASH_MISMATCH
+    altered_card = dict(card, version="9.9.9")
+    res_mismatch = verify_a2a_message(msg_ok, trusted_keys=emitter.trusted_keys, expected_audience="a2a-peer", seen_nonces=set(), expected_agent_card=altered_card)
+    assert res_mismatch.status == "REJECTED"
+    assert res_mismatch.reason == "AGENT_CARD_HASH_MISMATCH"
+
+    # 3. Si el agente intenta invocar una skill no declarada en la tarjeta -> UNDECLARED_CARD_SKILL
+    msg_rogue_skill = emit_card_bound_a2a_message(
+        emitter, card, "AUD", "VERIFY_TRACE", {"run": "r2"}, body="Rogue tool", skill_id="unauthorized_transfer"
+    )
+    res_rogue = verify_a2a_message(msg_rogue_skill, trusted_keys=emitter.trusted_keys, expected_audience="a2a-peer", seen_nonces=set(), expected_agent_card=card)
+    assert res_rogue.status == "REJECTED"
+    assert res_rogue.reason == "UNDECLARED_CARD_SKILL"
