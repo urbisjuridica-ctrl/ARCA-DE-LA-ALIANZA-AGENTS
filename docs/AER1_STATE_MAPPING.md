@@ -78,3 +78,9 @@ Both **HEKT-NOVA v3.0.5** and **AER-1** eliminate this ambiguity at the state-ma
 
 * **Core ARCA Axiom (Non-Retroactive Ledger Anomalies):** *A ledger anomaly (`CONFLICT` / `LEDGER_ANOMALY` -> AER-1 `"anomaly"`) MUST NEVER retrospectively invalidate or alter the prior verified outcome (`MATCH` -> `"verified"`) of an original claim.* Both records coexist in the hash-chained ledger: the original claim remains `verified`, and the duplicate/conflicting event is isolated as an `anomaly`.
 * **A2A Occurrence & Retry Semantics (`retry_of_claim_id`):** When an agent retries an operation after an indeterminate or failed attempt, it MUST emit a new `claim_id` carrying `retry_of_claim_id=<prior_claim_id>` rather than reusing or mutating the prior claim identifier, preserving distinct occurrence evidence across A2A task retries.
+
+---
+
+## 8. Interoperability Attribution (`AER-1` IETF Drafts)
+
+`hekt_nova/aer1_adapter.py` is an independent clean-room interoperability adapter mapping HEKT-NOVA ledger states to the open receipt lifecycle defined in IETF drafts `draft-zambo-aer1-26` and `draft-zambo-aer1-attribution-profile-01`.

@@ -748,3 +748,42 @@ def test_key_history_non_retroactive_revocation_and_anchor(tmp_path):
     rows = [json.loads(line) for line in hist_file.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 2
     assert rows[1]["prev_hash"] == rows[0]["row_hash"]
+
+def test_sidecar_proxy_shadow_audit_mode(tmp_path):
+    import json, threading, urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    class LegacyEcho(BaseHTTPRequestHandler):
+        def log_message(self, *a): return
+        def do_POST(self):
+            out = b'{"jsonrpc":"2.0","id":1,"result":{"status":"legacy_ok"}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+    up = ThreadingHTTPServer(("127.0.0.1", 0), LegacyEcho)
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+
+    ledger = tmp_path / "shadow_aer1.jsonl"
+    px = create_sidecar_server(
+        "127.0.0.1", 0, f"http://127.0.0.1:{up.server_address[1]}",
+        trusted_keys={}, expected_audience="prod", ledger_path=str(ledger), shadow_mode=True,
+    )
+    threading.Thread(target=px.serve_forever, daemon=True).start()
+
+    try:
+        unsigned = {"jsonrpc": "2.0", "id": 1, "method": "tasks/send", "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "Legacy call"}]}}}
+        req = urllib.request.Request(f"http://127.0.0.1:{px.server_address[1]}/a2a", data=json.dumps(unsigned).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert r.status == 200
+            assert json.loads(r.read().decode())["result"]["status"] == "legacy_ok"
+
+        audit = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{px.server_address[1]}/audit/aer1", timeout=5).read().decode())
+        assert audit["count"] == 2
+        assert audit["receipts"][1]["verification_status"] == "failed"
+    finally:
+        px.shutdown()
+        up.shutdown()

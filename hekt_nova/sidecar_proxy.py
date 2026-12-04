@@ -24,6 +24,7 @@ def create_sidecar_server(
     sqlite_db_path: str = ":memory:",
     outbound_emitter: Optional[SignedAgentEmitter] = None,
     ledger_path: Optional[str] = None,
+    shadow_mode: bool = False,
 ) -> ThreadingHTTPServer:
     """Sidecar HTTP transparente: verifica fail-closed tráfico A2A entrante antes de reenviarlo al agente local."""
     if sqlite_db_path == ":memory:":
@@ -92,31 +93,40 @@ def create_sidecar_server(
                 rpc = json.loads(raw_body.decode("utf-8"))
                 rpc_id = rpc.get("id")
 
+                shadow_mismatch = False
                 if rpc.get("method") == "tasks/send":
                     msg_obj = rpc.get("params", {}).get("message", {})
                     ver = verify_a2a_message(msg_obj, trusted_keys=trusted_keys, expected_audience=expected_audience)
                     if ver.status != "VALID":
-                        self._send_json(403, {
-                            "jsonrpc": "2.0",
-                            "id": rpc_id,
-                            "error": {"code": -32001, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": ver.reason}},
-                        })
-                        return
-                    hekt_data = next(p["data"] for p in msg_obj["parts"] if p.get("mimeType") == HEKT_A2A_MIME)
-                    parsed, _ = parse_hekt_header(hekt_data.splitlines()[0])
-                    kid = parsed.fields.get("kid", "")
-                    nonce = parsed.fields.get("nonce", "")
-                    with store_lock:
-                        res_nonce = SqliteNonceStore(sqlite_db_path).reserve(f"{trusted_keys.get(kid, '')}:{kid}:{nonce}")
-                    if res_nonce != ReserveResult.RESERVED:
-                        self._send_json(403, {
-                            "jsonrpc": "2.0",
-                            "id": rpc_id,
-                            "error": {"code": -32001, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": res_nonce.value}},
-                        })
-                        return
+                        if not shadow_mode:
+                            self._send_json(403, {
+                                "jsonrpc": "2.0",
+                                "id": rpc_id,
+                                "error": {"code": -32001, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": ver.reason}},
+                            })
+                            return
+                        shadow_mismatch = True
+                        if ledger_path:
+                            bsha = __import__("hashlib").sha256(raw_body).hexdigest()
+                            record_unchecked_claim(claim_header="A2A_SHADOW_UNVERIFIED", claim_id=bsha[:16], ledger_path=ledger_path)
+                            _append_resolution_row(ledger_path, bsha[:16], "MISMATCH", bsha, "0" * 64, reason=ver.reason)
+                    if not shadow_mismatch:
+                        hekt_data = next(p["data"] for p in msg_obj["parts"] if p.get("mimeType") == HEKT_A2A_MIME)
+                        parsed, _ = parse_hekt_header(hekt_data.splitlines()[0])
+                        kid = parsed.fields.get("kid", "")
+                        nonce = parsed.fields.get("nonce", "")
+                        with store_lock:
+                            res_nonce = SqliteNonceStore(sqlite_db_path).reserve(f"{trusted_keys.get(kid, '')}:{kid}:{nonce}")
+                        if res_nonce != ReserveResult.RESERVED:
+                            if not shadow_mode:
+                                self._send_json(403, {
+                                    "jsonrpc": "2.0",
+                                    "id": rpc_id,
+                                    "error": {"code": -32001, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": res_nonce.value}},
+                                })
+                                return
 
-                if ledger_path:
+                if ledger_path and not shadow_mismatch:
                     body_sha = __import__("hashlib").sha256(raw_body).hexdigest()
                     cid = body_sha[:16]
                     record_unchecked_claim(claim_header="A2A_VERIFIED_ENVELOPE", claim_id=cid, ledger_path=ledger_path)
