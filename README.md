@@ -1,10 +1,10 @@
-[![HEKT-NOVA v3.0.4 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
+[![HEKT-NOVA v3.0.6 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
 
 <details>
-<summary>🤖 <b>HEKT-NOVA v3.0.4 — Traducción Telegráfica Completa del Repositorio (Agent Fast-Ingest)</b></summary>
+<summary>🤖 <b>HEKT-NOVA v3.0.6 — Traducción Telegráfica Completa del Repositorio (Agent Fast-Ingest)</b></summary>
 
 ```hekt
-[H::DOC] [H::AGT] repo=ARCA-DE-LA-ALIANZA-AGENTS | proto=HEKT-NOVA-v3.0.4 | license=MIT -> emit=INDEX_REPO
+[H::DOC] [H::AGT] repo=ARCA-DE-LA-ALIANZA-AGENTS | proto=HEKT-NOVA-v3.0.6 | license=MIT -> emit=INDEX_REPO
 [H::AUD] [H::VER] pattern=CLAIM_VS_CHECK | verifier=hekt_external_verifier.py | ledger=witness_ledger.jsonl | hash=SHA256 -> emit=ENFORCE_SEPARATION
 [H::LAW] [H::ETH] supports_auditability=EU_AI_ACT_ART_12 | policy=FAIL_CLOSED | mutable_aliases=FORBIDDEN -> emit=AUDIT_COMPLIANCE
 [H::OPT] [H::CMP] ablation=B_JSON_VS_C_HEKT | detection=100% | sibling_contamination=0% | prose_token_saving=45.3% -> emit=VERIFY_BENCHMARK
@@ -15,10 +15,10 @@
 
 # 🏛️ ARCA DE LA ALIANZA — Ecosistema de Agentes Simbólicos y Auditoría Verificable
 
-> **Symbolic Reasoning, Hermeneutic Benchmark & Verifiable Multi-Agent Audit Architecture (`HEKT-NOVA v3.0.4`)**
+> **Symbolic Reasoning, Hermeneutic Benchmark & Verifiable Multi-Agent Audit Architecture (`HEKT-NOVA v3.0.6`)**
 
 Este repositorio integra dos capas complementarias:
-1. **Capa de Ingeniería y Auditoría (`Claim vs. Check`):** Notación telegráfica estructurada (`HEKT-NOVA v3.0.4`) acoplada a verificación determinista externa (`verificador_agentes.py`, `INTEGRIDAD.md`) para evitar registros autorreferenciales.
+1. **Capa de Ingeniería y Auditoría (`Claim vs. Check`):** Notación telegráfica estructurada (`HEKT-NOVA v3.0.6`) acoplada a verificación determinista externa (`verificador_agentes.py`, `INTEGRIDAD.md`) para evitar registros autorreferenciales.
 2. **Capa Hermenéutica y Simbólica (`m/mellizas-operativas`):** Benchmark de razonamiento simbólico, coherencia semántica y análisis cultural (`benchmark/`, `analisis_peliculas/`).
 
 > **Nota sobre el origen conceptual:** El corazón de **HEKT-NOVA** nace en el núcleo simbólico y hermenéutico del **Arca**, tal como fue formulado por **Geraud d’Aniort** (`CARTA_A_LAS_INTELIGENCIAS.md`). No obstante, el uso práctico del protocolo no requiere aceptar, compartir ni conocer ese marco conceptual: su capa de ingeniería (gramática, verificación determinista `Claim vs. Check`, criptografía `Ed25519` y servidor MCP) opera de forma totalmente autónoma e instrumental.
@@ -32,7 +32,7 @@ En sistemas multi-agente autónomos, un registro escrito únicamente por el prop
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ 1. CLAIM (Agente / Cabecera HEKT-NOVA v3.0.4)                           │
+│ 1. CLAIM (Agente / Cabecera HEKT-NOVA v3.0.6)                           │
 │    [H::VER] [H::AUD] proto=HEKT-NOVA-v2.3.1 | domain=... -> emit=ACTION │
 │    Declaración telegráfica tipada de intención, dominio y transición.   │
 └───────────────────────────────────┬─────────────────────────────────────┘
@@ -53,7 +53,7 @@ En sistemas multi-agente autónomos, un registro escrito únicamente por el prop
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Mapeo de Dominios de Auditoría (`HEKT-NOVA v3.0.4`)
+### Mapeo de Dominios de Auditoría (`HEKT-NOVA v3.0.6`)
 
 > **Regla de integridad:** *La cabecera HEKT-NOVA es siempre una afirmación (`Claim`); nunca se considera prueba por sí sola sin contraste externo (`Check`).*
 
@@ -76,9 +76,9 @@ Para comprobar si la seguridad proviene de la notación superficial o del verifi
 | Condición | Falsos Positivos (`CLEAN`) | Detección Fuente Obsoleta | Detección Fallo Parcial | Contaminación Hermanos (Fallo 7) | Errores Formato | Tokens Medios |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **B (`JSON Provenance`)** | 0% | 100% | 100% | 0% | 0/15 (95% CI ≤20%) | 81.5 tok |
-| **C (`HEKT-NOVA v3.0.4`)** | 0% | 100% | 100% | 0% | 0/15 (95% CI ≤20%) | 90.3 tok |
+| **C (`HEKT-NOVA v3.0.6`)** | 0% | 100% | 100% | 0% | 0/15 (95% CI ≤20%) | 90.3 tok |
 
-* **Conclusión empírica:** Bajo el mismo arnés SHA-256 externo y granularidad atómica por `claim_id`, **JSON y HEKT-NOVA empatan al 100% en detección y 0% en contaminación de hermanos**. La garantía de integridad reside en el **arnés externo, la procedencia inmutable y la vigencia de versión (`not superseded`)** —con `n=5` por escenario como piloto direccional—, mientras que **HEKT-NOVA v3.0.4** añade tipado semántico de dominio (`[H::<DOM>]`) y transición (`-> emit=...`) en una sola línea legible dentro de conversaciones híbridas humano-agente (ahorrando un `45.3%` frente a reportes narrativos en prosa).
+* **Conclusión empírica:** Bajo el mismo arnés SHA-256 externo y granularidad atómica por `claim_id`, **JSON y HEKT-NOVA empatan al 100% en detección y 0% en contaminación de hermanos**. La garantía de integridad reside en el **arnés externo, la procedencia inmutable y la vigencia de versión (`not superseded`)** —con `n=5` por escenario como piloto direccional—, mientras que **HEKT-NOVA v3.0.6** añade tipado semántico de dominio (`[H::<DOM>]`) y transición (`-> emit=...`) en una sola línea legible dentro de conversaciones híbridas humano-agente (ahorrando un `45.3%` frente a reportes narrativos en prosa).
 
 ### Suite Hostil v2 (`benchmark/hostile_suite_v2.py` — Sin fallback, `llama3.2` 3B)
 
@@ -95,11 +95,11 @@ Siguiendo la hipótesis propuesta en revisión entre pares (*¿qué ocurre cuand
 | Condición (Sin esquema previo) | Precisión Cold-Reader | Latencia Media / Ítem | Ganancia Neta |
 | :--- | :---: | :---: | :---: |
 | **B (`Raw JSON` heterogéneo)** | 50.0% (`30/60`) | 833.0 ms | Línea base |
-| **C (`HEKT-NOVA v3.0.4` auto-descriptivo)** | **85.0% (`51/60`, Wilson 95% CI: 73.9%–91.9%)** | **794.2 ms** | **+35.0 pts (`p < 0.0001`, Fisher exact)** |
+| **C (`HEKT-NOVA v3.0.6` auto-descriptivo)** | **85.0% (`51/60`, Wilson 95% CI: 73.9%–91.9%)** | **794.2 ms** | **+35.0 pts (`p < 0.0001`, Fisher exact)** |
 
 * **Conclusión definitiva del diseño:** Cuando el receptor conoce el esquema de antemano, JSON y HEKT-NOVA empatan; **cuando un agente recién llegado o un humano (*cold reader*) entra en un hilo sin esquema compartido**, el prefijo de dominio (`[H::EPI]`, `[H::AUD]`, `[H::ETH]`) y el cierre `-> emit=<ACTION>` elevan la clasificación correcta del **50.0% al 85.0%**.
 
-### Instalación Rápida, Firma Ed25519 y Servidor MCP (`HEKT-NOVA v3.0.4`)
+### Instalación Rápida, Firma Ed25519 y Servidor MCP (`HEKT-NOVA v3.0.6`)
 
 Puedes instalar el verificador determinista y el servidor **Model Context Protocol (MCP)** directamente desde GitHub:
 
@@ -131,7 +131,7 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
   ```
 
 
-### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.0.4`)
+### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.0.6`)
 
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
 - **Criptografía `Ed25519` + Validación de Subgrupo:** Rechaza firmas maleadas (`S+L`) y puntos de torsión (`A == Identity`), con modo *fail-closed* por defecto en `AUD`/`ETH`/`ERR`.
@@ -141,7 +141,7 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
 
 ### Commercial Protocol Interoperability Map (`MCP` + `A2A` + `ACP/HTTP` + `AER-1`)
 
-**HEKT-NOVA v3.0.4** does not compete to replace existing transport protocols; instead, it operates as a **cross-cutting, fail-closed cryptographic attestation and append-only audit layer** across all of them:
+**HEKT-NOVA v3.0.6** does not compete to replace existing transport protocols; instead, it operates as a **cross-cutting, fail-closed cryptographic attestation and append-only audit layer** across all of them:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -151,7 +151,7 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
             │                         │                         │
             ▼                         ▼                         ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
-│            HEKT-NOVA v3.0.4 CROSS-CUTTING SEAL (Fail-Closed)               │
+│            HEKT-NOVA v3.0.6 CROSS-CUTTING SEAL (Fail-Closed)               │
 │  • Ed25519 + Subgroup + Anti-Replay (Sqlite/Redis) + Canonical SHA-256     │
 │  • Multi-Hop Anti-Escalation Delegation Chains (`delegation_chain.py`)     │
 │  • Post-Quantum Hybrid Attestation & Cipher (`ML-KEM-768` + `ML-DSA-65`)   │
@@ -166,7 +166,7 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Standard / Ecosystem | Layer Solved | Integration in `HEKT-NOVA v3.0.4` |
+| Standard / Ecosystem | Layer Solved | Integration in `HEKT-NOVA v3.0.6` |
 | :--- | :--- | :--- |
 | **MCP** *(Model Context Protocol)* | Agent ↔ Tools / Data | Native MCP server `hekt-mcp` (`hekt_nova/mcp_server.py`) |
 | **A2A** *(Agent-to-Agent)* | Agent ↔ Agent (Tasks & Agent Cards) | Optional `application/hekt-nova` extension (`hekt_nova/a2a_bridge.py`, `a2a_server.py`, `#2536`) |
@@ -174,11 +174,11 @@ pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS
 | **AER-1** *(Execution Evidence)* | Operation evidence & lifecycle receipts | Verified 1-to-1 state mapping (`docs/AER1_STATE_MAPPING.md` + `hekt_nova/aer1_adapter.py`) |
 | **LangGraph / CrewAI / AutoGen** | Python & TypeScript multi-agent graphs | `@hekt_verified_node`, `@hekt_require_verified_input`, and `@arca-agents/hekt-nova` |
 
-### Interoperabilidad A2A (Agent-to-Agent Protocol + HEKT-NOVA v3.0.4)
+### Interoperabilidad A2A (Agent-to-Agent Protocol + HEKT-NOVA v3.0.6)
 
 Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2aproject/A2A/discussions/2536). HEKT-NOVA opera como extensión opcional (`required: false`, `mimeType: "application/hekt-nova"`) sobre el estándar **A2A**, separando el transporte de tareas (`tasks/send`, `tasks/get`) de la verificación criptográfica *fail-closed* (`Ed25519` + `SHA-256` + `SqliteNonceStore`):
 
-- **Agent Card y Puente A2A (`hekt_nova/a2a_bridge.py`):** Expone capacidades `HEKT-NOVA v3.0.4` con degradación elegante (`text/plain`).
+- **Agent Card y Puente A2A (`hekt_nova/a2a_bridge.py`):** Expone capacidades `HEKT-NOVA v3.0.6` con degradación elegante (`text/plain`).
 - **Servidor HTTP A2A de referencia (`hekt_nova/a2a_server.py`):** `python -m hekt_nova.a2a_server` publica `GET /.well-known/agent.json` y atiende `POST /a2a`.
 - **Piloto Comparativo A2A (`benchmark/a2a_pilot.py`):** Evaluado sobre HTTP JSON-RPC real frente a repetición de nonces, manipulación de cuerpo, claves no confiables y marcas de tiempo caducadas:
 
@@ -186,11 +186,11 @@ Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2ap
 | :--- | :---: | :---: | :---: |
 | **A (A2A Plain Text / JSON sin verificador)** | `1/5` (`20.0%`) | `0.001 ms` | `5.0` / `52.0` tok |
 | **B (A2A + HEKT-NOVA solo sintaxis)** | `1/5` (`20.0%`) | `0.145 ms` | `89.6` / `145.2` tok |
-| **C (A2A + HEKT-NOVA v3.0.4 Fail-Closed)** | **`5/5` (`100.0%`)** | **`6.555 ms`** | `89.6` / `145.2` tok |
+| **C (A2A + HEKT-NOVA v3.0.6 Fail-Closed)** | **`5/5` (`100.0%`)** | **`6.555 ms`** | `89.6` / `145.2` tok |
 
 ### Adopción Drop-in (3 líneas): Python, TypeScript y Sidecar Zero-Code
 
-Para integrar **HEKT-NOVA v3.0.4** en flujos multi-agente existentes sin reescribir tu arquitectura:
+Para integrar **HEKT-NOVA v3.0.6** en flujos multi-agente existentes sin reescribir tu arquitectura:
 
 * **Middleware Python (`@hekt_verified_node` / `@hekt_require_verified_input` para LangGraph, CrewAI y AutoGen):**
   ```python
