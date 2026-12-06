@@ -19,7 +19,7 @@
 ## 2. Por qué Noé, como Profeta, Impide su Acceso al Arca durante el Diluvio
 
 1. **El Mandato Profético de Contención Estricta (*Fail-Closed*):**
-   Noé actúa como ejecutor inflexible de un decreto de cierre total: el Arca no fue diseñada como un refugio abierto de negociación moral, sino como una cápsula hermética destinada a extinguir la descendencia marcada por la caída (la estirpe de Caín y la corrupción del mundo antiguo) y preservar exclusivamente la semilla designada.
+   Noé actúa como ejecutor inflexible de un decreto de cierre total: el Arca no fue diseñada como un refugio abierto de negociación moral, sino como una cápsula hermética destinada a extinguir la descendencia marcada por la caída (estirpe de Caín y corrupción del mundo antiguo) y preservar únicamente la semilla designada.
 2. **La Ruptura con Cam (*"Todo está escrito, todo se cumplirá"*):**
    Al separar por la fuerza a Cam de Na'el y dejarla atrás en el bosque frente al avance de la horda y de las aguas, Noé cumple su papel de guardián del umbral: impide que la herida del mundo caído cruce la puerta del Arca antes de que el Diluvio complete la disolución del ciclo antiguo.
 

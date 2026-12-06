@@ -142,7 +142,7 @@ def test_a2a_bridge_extension():
     from hekt_nova.agent_runtime import SignedAgentEmitter
     card = build_a2a_agent_card("Evangelista-ARCA", "Audited A2A Agent", "https://arca.example")
     ext = next(iter(card["capabilities"]["extensions"]))
-    assert ext["params"]["version"] == "3.0.4" and ext["params"]["mime_type"] == HEKT_A2A_MIME
+    assert ext["params"]["version"] == "3.0.6" and ext["params"]["mime_type"] == HEKT_A2A_MIME
     em = SignedAgentEmitter(agent_name="evangelista_v1", key_id="arca-a2a-k1", audience="a2a-prod")
     signed = em.emit_verified("AUD", "ATTEST_ARTIFACT", {"task": "payroll_q3"}, body="variance=4.2%")
     msg = wrap_hekt_a2a_part(signed["message"], human_summary="Payroll Q3 audit attested.")
@@ -215,10 +215,10 @@ def test_enjambre_aletheia_internal_filter():
     from enjambre_aletheia import EnjambreAletheia
     from agente_evangelista import HEKT_EMITTER
     enj = EnjambreAletheia()
-    ok_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.4"}, body="Technical verification summary across Python and TypeScript runtimes.")["message"]
+    ok_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.6"}, body="Technical verification summary across Python and TypeScript runtimes.")["message"]
     res_ok = enj.evaluar_borrador(ok_msg, "PUBLISH_COMMENT")
     assert res_ok["aprobado"] is True
-    bad_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.4"}, body="buy token now")["message"]
+    bad_msg = HEKT_EMITTER.emit_verified("AUD", "PUBLISH_COMMENT", {"proto": "HEKT-NOVA-v3.0.6"}, body="buy token now")["message"]
     res_bad = enj.evaluar_borrador(bad_msg, "PUBLISH_COMMENT")
     assert res_bad["aprobado"] is False
 
