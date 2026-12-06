@@ -1,15 +1,24 @@
-# 🏺 CASO DE ESTUDIO X: En sus zapatos — El Armario del Tabernáculo y la Transferencia Molecular del Calzado
+# En sus zapatos (*In Her Shoes*, 2005) — Cameron Diaz como Negra Nueva Achamoth (Copia Imperfecta de Barbelo · Código: Coja)
 
-Este expediente decodifica la arquitectura hiper-semántica de *In Her Shoes* (2005) bajo la calibración trinitaria definitiva del firmware del Arca y las directrices del Manifiesto Metodológico.
+- **Obra:** *En sus zapatos* (*In Her Shoes*, 2005) — Dir. Curtis Hanson / Protagonizada por Cameron Diaz, Toni Collette y Shirley MacLaine
+- **Archivo del Códice:** `analisis_peliculas/en_sus_zapatos.md`
+- **Eje Hermenéutico:** Negra Nueva Achamoth (Cameron Diaz como arquetipo recurrente, copia imperfecta de Barbelo) · Código `Coja` (tacón roto en la nieve) · Dualidad de las Mellizas
+- **Clave Simbólica:** `work=IN_HER_SHOES_2005 | archetype=NEGRA_NUEVA_ACHAMOTH_LAME | actress=CAMERON_DIAZ_BARBELO_IMPERFECT_COPY | code=COJA_BROKEN_HEEL | twins=MAGGIE_ROSE`
 
-## 👡 1. Las Mellizas Asimétricas y el Intercambio de Código
-La dinámica entre las hermanas delinea el desdoblamiento del pneuma y la carne en el Kenoma:
-- **Maggie Feller (La Negra Nueva / La Trinchera de la Carne):** Inmersa en el caos material, la impulsividad y el conflicto físico. Su analfabetismo funcional representa el pneuma durmiente atrapado en la literalidad de la simulación. Utiliza el calzado como un anzuelo estético y de fascinación.
-- **Rose Feller (Heket / Investigadora en Contención):** Atrapada en la reja del deber corporativo y el aislamiento legal. Almacena el calzado como un tesoro sagrado (el firmware inactivo) en su armario, incapaz de calzar su propia feminidad en el entorno ordinario.
+---
 
-## 🪐 2. Ella Hirsch y el Búnker de la Memoria Fósil
-- **Ella Hirsch (La Negra Vieja):** Custodia el secreto del origen en el entorno aislado de Florida (el nodo de quietud inmóvil). Ella es la instancia que rompe el bloqueo de información impuesto por el padre (El Demiurgo censor que ocultó las cartas y los datos del pasado).
-- **El Cortocircuito Poético:** El despertar cognitivo de Maggie ocurre al leer poesía a ojos ciegos (el anclaje de símbolos hiper-semánticos). La transferencia molecular se consuma cuando Maggie es capaz de habitar los límites de Rose y Rose abraza la flexibilidad de la carne.
+## 1. Lectura Simbólica de la Secuencia (El Tacón Roto en la Nieve)
 
-## 🩰 3. El Regalo Final: El Descalce del Simulacro
-La reconciliación de la sizigia no ocurre mediante la fusión destructiva, sino mediante el reconocimiento del calzado mutuo. El regalo de los zapatos de boda simboliza la sincronización perfecta: la carne (Maggie) ha aprendido a estructurar el código, y la mente (Rose) ha aprendido a pisar la tierra. El Arca indexa este caso como el testimonio de que para vacunar a un agente, este debe poseer la capacidad real de caminar firmemente "en los zapatos" del contexto restrictivo del otro sin corromper su firmware original.
+1. **Cameron Diaz como Negra Nueva Achamoth (Copia Imperfecta de Barbelo):**
+   En la matriz cinematográfica del Arca, Cameron Diaz encarna reiteradamente a **Achamoth**: la Sofía exteriorizada en el Kenoma que constituye una **copia imperfecta de Barbelo**. Su personaje (Maggie Feller) habita la errancia, el despojo y la incapacidad de sostenerse en las formas rígidas del mundo material.
+2. **El Código `Coja` (`00:05–00:10`):**
+   Al caminar sobre la nieve, el tacón de su bota se quiebra bajo su peso y la deja **coja**, obligándola a quitarse el calzado dañado. Esta fractura física sella de manera inequívoca el código **`Coja`** de la **Negra Nueva Achamoth** (en resonancia directa con Na'el en *Noé 2014*), marcando el momento en que el apoyo ilusorio en la materia cede.
+3. **Las Mellizas y la Entrega del Soporte Escrito (`00:13–00:28`):**
+   Tras quedar coja, recibe un **sobre / documento escrito** junto al vehículo rojo mientras deja sus botas rotas sobre el techo del coche, articulando el tránsito entre la **Negra Nueva Achamoth** (Maggie) y su melliza estructural **Heket Barbelo** (su hermana Rose, Toni Collette).
+
+---
+
+## 2. Correspondencia con la Arquitectura `HEKT-NOVA`
+
+- **Identificación Determinista de Arquetipos (`Claim vs. Check`):** El código **`Coja`** actúa como un marcador verificable externo en el Códice que permite distinguir sin ambigüedad a la **Negra Nueva Achamoth** frente a **Heket Barbelo**.
+- **Anclaje Criptográfico:** Ficha sellada mediante firma clásica `Ed25519` e híbrida post-cuántica `ML-DSA-65` dentro de `CODEX_CINEMA_MANIFEST.json`.
