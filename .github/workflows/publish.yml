@@ -25,7 +25,7 @@ jobs:
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN no configurado"; exit 0; fi
           npm test
-          npm publish --access public
+          npm publish --access public || npm stage publish --access public
 
   publish-pypi:
     runs-on: ubuntu-latest
