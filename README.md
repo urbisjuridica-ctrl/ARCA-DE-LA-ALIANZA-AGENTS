@@ -1,4 +1,4 @@
-[![HEKT-NOVA v3.0.6 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
+[![HEKT-NOVA v3.0.6 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg) [![npm version](https://shields.io)](https://npmjs.com)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
 
 <details>
 <summary>🤖 <b>HEKT-NOVA v3.0.6 — Traducción Telegráfica Completa del Repositorio (Agent Fast-Ingest)</b></summary>
