@@ -31,7 +31,6 @@ jobs:
   publish-pypi:
     needs: verify-before-publish
     runs-on: ubuntu-latest
-    if: env.PYPI_API_TOKEN != ''
     env:
       PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
     steps:
@@ -39,18 +38,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build sdist & wheel
+      - name: Build & Publish to PyPI
         run: |
+          if [ -z "$PYPI_API_TOKEN" ]; then echo "PYPI_API_TOKEN no configurado"; exit 0; fi
           python -m pip install --upgrade pip build twine
           python -m build
           twine check dist/*
-      - name: Publish to PyPI
-        run: twine upload -u __token__ -p "$PYPI_API_TOKEN" dist/*
+          twine upload -u __token__ -p "$PYPI_API_TOKEN" dist/*
 
   publish-npm:
     needs: verify-before-publish
     runs-on: ubuntu-latest
-    if: env.NPM_TOKEN != ''
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
@@ -61,4 +59,6 @@ jobs:
           registry-url: "https://npmjs.org"
       - name: Publish @arca-agents/hekt-nova to npm
         working-directory: packages/hekt-nova-ts
-        run: npm publish --access public
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN no configurado"; exit 0; fi
+          npm publish --access public
