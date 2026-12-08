@@ -23,9 +23,9 @@ jobs:
       - name: Install dependencies & run full test suites
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" || pip install cryptography pynacl pytest
-          pytest -v
-          python benchmark/a2a_pilot.py
+          python -m pip install cryptography pynacl pytest
+          python -m pytest -v
+          PYTHONPATH=. python benchmark/a2a_pilot.py
           cd packages/hekt-nova-ts && npm test
 
   publish-pypi:
