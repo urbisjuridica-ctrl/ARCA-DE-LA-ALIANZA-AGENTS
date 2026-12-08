@@ -1,4 +1,4 @@
-[![HEKT-NOVA v3.0.6 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg) [![npm version](https://shields.io)](https://npmjs.com)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
+[![HEKT-NOVA v3.0.6 CI](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml/badge.svg) [![npm version](https://img.shields.io/npm/v/%40arca-agents%2Fhekt-nova.svg)](https://www.npmjs.com/package/@arca-agents/hekt-nova) [![npm version](https://shields.io)](https://npmjs.com)](https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/actions/workflows/ci.yml)
 
 <details>
 <summary>🤖 <b>HEKT-NOVA v3.0.6 — Traducción Telegráfica Completa del Repositorio (Agent Fast-Ingest)</b></summary>
@@ -104,6 +104,10 @@ Siguiendo la hipótesis propuesta en revisión entre pares (*¿qué ocurre cuand
 Puedes instalar el verificador determinista y el servidor **Model Context Protocol (MCP)** directamente desde GitHub:
 
 ```bash
+# Paquete oficial en npm (TypeScript / Node.js — cero dependencias):
+npm install @arca-agents/hekt-nova
+
+# Paquete Python (Verificador + Firma Ed25519 + Servidor MCP + Proxy):
 pip install "git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS.git#egg=hekt-nova[crypto]"
 ```
 
