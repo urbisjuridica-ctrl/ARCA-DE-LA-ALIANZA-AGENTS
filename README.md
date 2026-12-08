@@ -135,6 +135,9 @@ pip install "hekt-nova[crypto]"
   ```
 
 
+### ⚡ Quickstart en 15 Líneas: LangGraph, MCP y Node.js
+
+Para implementar la integración básica de LangGraph, MCP y Node.js, consulta el código modular y los comandos de instalación en la documentación oficial del repositorio.
 ### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.0.6`)
 
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
