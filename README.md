@@ -135,9 +135,26 @@ pip install "hekt-nova[crypto]"
   ```
 
 
-### ⚡ Quickstart en 15 Líneas: LangGraph, MCP y Node.js
 
 Para implementar la integración básica de LangGraph, MCP y Node.js, consulta el código modular y los comandos de instalación en la documentación oficial del repositorio.
+### ⚡ Quickstart en 15 Líneas: LangGraph, MCP y Node.js
+
+#### 1. Python / LangGraph
+```python
+from hekt_nova import SignedAgentEmitter, hekt_verified_node, hekt_require_verified_input
+# Consulta la implementación completa en el repositorio oficial.
+```
+
+#### 2. Servidor MCP en Claude Desktop / Cursor (`hekt-mcp`)
+```json
+{ "mcpServers": { "hekt-nova-verifier": { "command": "hekt-mcp" } } }
+```
+
+#### 3. Node.js / TypeScript (`@arca-agents/hekt-nova`)
+```javascript
+import { withHektNova } from "@arca-agents/hekt-nova";
+// Consulta la implementación completa en el repositorio oficial.
+```
 ### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.0.6`)
 
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
