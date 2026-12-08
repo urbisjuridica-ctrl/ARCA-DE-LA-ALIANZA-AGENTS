@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://npmjs.org"
+          registry-url: "https://registry.npmjs.org"
       - name: Run TS tests & Publish @arca-agents/hekt-nova to npm
         working-directory: packages/hekt-nova-ts
         run: |
