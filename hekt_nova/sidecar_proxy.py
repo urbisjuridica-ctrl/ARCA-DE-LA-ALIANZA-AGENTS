@@ -6,14 +6,14 @@ import json
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, Optional
-from hekt_external_verifier import parse_hekt_header
+from hekt_nova.hekt_external_verifier import parse_hekt_header
 from hekt_nova.agent_runtime import SignedAgentEmitter
 from hekt_nova.a2a_bridge import HEKT_A2A_MIME, verify_a2a_message, wrap_hekt_a2a_part
 from hekt_nova.nonce_store import SqliteNonceStore, ReserveResult
 from hekt_nova.aer1_adapter import ledger_row_to_aer1_receipt
 from hekt_nova.delegation_chain import verify_delegation_chain
 from hekt_nova.e2e_vault_pipeline import _append_resolution_row
-from reconciler_audit import record_unchecked_claim
+from hekt_nova.reconciler_audit import record_unchecked_claim
 
 def create_sidecar_server(
     listen_host: str,

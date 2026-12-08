@@ -1,6 +1,6 @@
 import os
 from typing import Any, Callable, Dict, Optional, Set, Tuple
-from hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
+from hekt_nova.hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
 from hekt_nova.agent_runtime import SignedAgentEmitter
 
 try:

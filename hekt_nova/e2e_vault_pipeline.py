@@ -20,7 +20,7 @@ from hekt_nova.pqc_cipher import (
     encrypt_with_codex,
 )
 from hekt_nova.pqc_hybrid import HybridPqcBackend
-from reconciler_audit import record_unchecked_claim
+from hekt_nova.reconciler_audit import record_unchecked_claim
 
 def _append_resolution_row(
     ledger_path: str,

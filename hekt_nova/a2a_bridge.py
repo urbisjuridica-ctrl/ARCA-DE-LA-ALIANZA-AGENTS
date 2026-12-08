@@ -1,7 +1,7 @@
 import hashlib
 import json
 from typing import Any, Dict, List, Optional
-from hekt_external_verifier import verify_message, canonicalize_text_bytes, VerificationResult, ALLOWED_DOMAINS, HIGH_TRUST_DOMAINS
+from hekt_nova.hekt_external_verifier import verify_message, canonicalize_text_bytes, VerificationResult, ALLOWED_DOMAINS, HIGH_TRUST_DOMAINS
 from hekt_nova.__version__ import __version__
 
 HEKT_A2A_MIME = "application/hekt-nova"

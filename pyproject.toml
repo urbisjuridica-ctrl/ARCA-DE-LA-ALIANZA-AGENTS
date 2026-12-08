@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hekt-nova"
-version = "3.0.6"
+version = "3.0.7"
 description = "Fail-closed cryptographic message & A2A task verification protocol (Ed25519 + SHA-256 + atomic anti-replay)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -43,3 +43,6 @@ packages = ["hekt_nova"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[project.optional-dependencies]
+crypto = ["cryptography>=42.0.0", "pynacl>=1.5.0", "kyber-py>=1.0.0", "dilithium-py>=1.0.0"]

@@ -1,7 +1,7 @@
 import base64
 import json
 from typing import Any, Dict, Optional, Set
-from hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
+from hekt_nova.hekt_external_verifier import parse_hekt_header, verify_message, canonicalize_text_bytes
 
 def _b64url_encode(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")

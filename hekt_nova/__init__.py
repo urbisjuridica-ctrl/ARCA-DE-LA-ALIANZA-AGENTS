@@ -1,4 +1,4 @@
-from hekt_external_verifier import (
+from hekt_nova.hekt_external_verifier import (
     verify_message,
     verify_external_execution,
     parse_hekt_header,

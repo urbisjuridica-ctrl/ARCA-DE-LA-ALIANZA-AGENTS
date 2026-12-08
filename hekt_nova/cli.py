@@ -1,5 +1,5 @@
 import json, sys
-from hekt_external_verifier import verify_message
+from hekt_nova.hekt_external_verifier import verify_message
 
 def main():
     if len(sys.argv) < 2:

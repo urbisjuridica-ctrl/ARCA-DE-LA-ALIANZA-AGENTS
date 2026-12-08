@@ -1,5 +1,5 @@
 import json, sys
-from hekt_external_verifier import verify_message, sha256_canonical_json
+from hekt_nova.hekt_external_verifier import verify_message, sha256_canonical_json
 
 def handle_rpc(req: dict) -> dict:
     method = req.get("method", "")

@@ -1,7 +1,7 @@
 import functools
 import json
 from typing import Any, Callable, Dict, Optional, Set
-from hekt_external_verifier import verify_message, canonicalize_text_bytes
+from hekt_nova.hekt_external_verifier import verify_message, canonicalize_text_bytes
 from hekt_nova.agent_runtime import SignedAgentEmitter
 
 class HektVerificationError(PermissionError):

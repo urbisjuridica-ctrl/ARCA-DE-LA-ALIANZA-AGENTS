@@ -1,7 +1,7 @@
 import hashlib
 from typing import Dict, Any
 from .crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_external_verifier import verify_message, sha256_canonical_json, VerificationResult
+from hekt_nova.hekt_external_verifier import verify_message, sha256_canonical_json, VerificationResult
 
 def emit_verified_arca_claim(
     domain: str,
@@ -14,7 +14,7 @@ def emit_verified_arca_claim(
     header = f"[H::HER] refs=VER,AUD | arca_domain={domain} | concept={concept_id} | sha256={digest} -> emit=OPEN_DIALOGUE"
     canonical_bytes = str(sorted(payload.items())).encode("utf-8")
     # Verificación externa determinista sobre JSON canónico
-    from hekt_external_verifier import canonicalize_json_bytes
+    from hekt_nova.hekt_external_verifier import canonicalize_json_bytes
     res: VerificationResult = verify_message(header, canonical_bytes=canonicalize_json_bytes(payload))
 
     sig = None

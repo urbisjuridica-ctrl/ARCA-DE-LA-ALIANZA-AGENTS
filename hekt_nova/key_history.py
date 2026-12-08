@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 from typing import Any, Dict, List, Optional
-from hekt_external_verifier import parse_hekt_header, verify_message
+from hekt_nova.hekt_external_verifier import parse_hekt_header, verify_message
 
 class KeyHistoryStore:
     """Almacén append-only encadenado por SHA-256 para eventos del ciclo de vida de claves Ed25519."""
