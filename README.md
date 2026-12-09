@@ -247,6 +247,9 @@ Para integrar **HEKT-NOVA v3.0.7** en flujos multi-agente existentes sin reescri
   * **Cadenas de delegación multi-salto y núcleo Rust/WebAssembly:** `hekt_nova/delegation_chain.py` (`emit_root_delegation`, `extend_delegation_hop`, `verify_delegation_chain`) y `packages/hekt-nova-rs/` (`wasm32-unknown-unknown`).
 
 ### Componentes principales
+
+- **Frontera Híbrida Latente-Simbólica (`docs/NEURALESE_BOUNDARY.md`):** Patrón de aduana criptográfica (`latent_commit=SHA256`) para colapsar comunicación continua tipo *Neuralese* hacia sobres verificables **HEKT-NOVA v3.0.7** antes de cruzar hacia **MCP**, **A2A** o **AER-1**.
+
 * **Especificación de Notación (`SKILL.md`):** Gramática telegráfica `key=val` con 27 dominios cerrados (`45.3%` menos tokens que prosa equivalente en reportes recurrentes de estado, `320 -> 175 tokens`).
 * **Verificación e Integridad (`verificador_agentes.py`, `INTEGRIDAD.md`):** Auditoría estructural independiente y trazabilidad sin sobrescritura.
 * **Benchmark Hermenéutico (`benchmark/`, `evaluador_arca.py`):** Evaluación de razonamiento simbólico y coherencia intertemporal.
