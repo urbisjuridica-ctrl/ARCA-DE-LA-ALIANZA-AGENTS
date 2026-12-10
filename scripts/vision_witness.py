@@ -165,7 +165,7 @@ def process_frame(
 
     hit = num_res["detected"] or sym_res.get("detected", False)
     claim_fields = {
-        "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name), "_"),
+        "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "frame_sha256": f_hash,
         "christic_hit": str(num_res["detected"]).lower(),
