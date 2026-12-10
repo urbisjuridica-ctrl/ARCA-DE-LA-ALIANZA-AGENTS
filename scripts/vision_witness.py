@@ -172,7 +172,7 @@ def process_frame(
         "symbolic_hit": str(sym_res.get("detected", False)).lower(),
     }
     body_obj = {
-        "source": source_name,
+        "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "frame_sha256": f_hash,
         "numeric_channel": num_res,
@@ -186,7 +186,7 @@ def process_frame(
     )
     return {
         "hit": hit,
-        "source": source_name,
+        "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "frame_sha256": f_hash,
         "numeric": num_res,
