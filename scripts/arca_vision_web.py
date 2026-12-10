@@ -17,7 +17,7 @@ body{font-family:system-ui,sans-serif;background:#0b0e14;color:#e6edf3;margin:0;
 .wrap{max-width:1080px;margin:0 auto}h1{color:#f0c674;font-size:1.5rem;margin:0 0 6px}
 .sub{color:#8b949e;margin-bottom:18px;font-size:.9rem}
 .panel{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px;margin-bottom:18px}
-.row{display:grid;grid-template-columns:2fr 2fr 1fr;gap:12px;margin-bottom:10px}
+.row{display:grid;grid-template-columns:2fr 2fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
 label{display:block;font-weight:600;margin-bottom:5px;font-size:.86rem;color:#c9d1d9}
 select,input,textarea{width:100%;box-sizing:border-box;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:8px}
 button{background:#238636;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:600;cursor:pointer;margin-top:8px}
@@ -34,7 +34,7 @@ pre{background:#0d1117;padding:8px;border-radius:6px;overflow-x:auto;font-size:.
 <div class="row">
   <div><label>1. Vídeo en ~/Descargas</label><select id="sel"></select></div>
   <div><label>O subir vídeo/imagen local</label><input type="file" id="up" accept="video/*,image/*"></div>
-  <div><label>Intervalo (seg)</label><input type="number" id="iv" value="15" min="1" max="300"></div>
+  <div><label>Intervalo (seg)</label><input type="number" id="iv" value="15" min="1" max="300"></div><div><label>Inicio (seg)</label><input type="number" id="st_s" value="0" min="0"></div><div><label>Fin (seg, vacío=todo)</label><input type="number" id="en_s" placeholder="Ej: 120" min="1"></div>
 </div>
 <div class="row" style="grid-template-columns:1fr 3fr">
   <div><label>Modo</label><select id="md"><option value="dual">Doble Canal (OCR + VLM)</option><option value="ocr">Solo Rápido (3-6-9)</option></select></div>
@@ -60,7 +60,7 @@ async function run(){
     vp=(await r.json()).path;
   }
   if(!vp){st.textContent='⚠️ Elige o sube un vídeo.';btn.disabled=false;return;}
-  const u='/api/scan?path='+encodeURIComponent(vp)+'&iv='+document.getElementById('iv').value+'&md='+document.getElementById('md').value+'&tg='+encodeURIComponent(document.getElementById('tg').value);
+  const u='/api/scan?path='+encodeURIComponent(vp)+'&iv='+document.getElementById('iv').value+'&ss='+(document.getElementById('st_s').value||0)+'&es='+(document.getElementById('en_s').value||'')+'&md='+document.getElementById('md').value+'&tg='+encodeURIComponent(document.getElementById('tg').value);
   const es=new EventSource(u);
   es.onmessage=e=>{
     const m=JSON.parse(e.data);
@@ -103,7 +103,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif u.path == "/api/scan":
             q = urllib.parse.parse_qs(u.query)
             vp = q.get("path",[""])[0]
-            iv = max(1, int(q.get("iv",["15"])[0]))
+            iv = max(1, int(q.get("iv",["15"])[0])); ss = max(0, int(q.get("ss",["0"])[0] or 0)); es_raw = q.get("es",[""])[0]; es_v = int(es_raw) if es_raw.isdigit() else None
             md = q.get("md",["dual"])[0]
             tg = q.get("tg",[DEFAULT_SYMBOLS])[0]
             self.send_response(200); self.send_header("Content-Type","text/event-stream"); self.send_header("Cache-Control","no-cache"); self.end_headers()
@@ -114,7 +114,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 emit({"t":"done","x":"⚠️ Archivo no encontrado."}); return
             em = SignedAgentEmitter("vision-web", key_id="vis-k1", audience="codex-cinema")
             with tempfile.TemporaryDirectory(prefix="arca_web_") as td:
-                frames = [(str(inp), 0.0)] if inp.suffix.lower() in {".png",".jpg",".jpeg",".webp"} else extract_frames(str(inp), td, interval_sec=iv)
+                frames = [(str(inp), 0.0)] if inp.suffix.lower() in {".png",".jpg",".jpeg",".webp"} else extract_frames(str(inp), td, interval_sec=iv, start_sec=ss, end_sec=es_v)
                 emit({"t":"info","x":f"🎞️ Analizando {len(frames)} fotogramas de {inp.name}..."})
                 hits = 0
                 for i, (fp, ts) in enumerate(frames, 1):

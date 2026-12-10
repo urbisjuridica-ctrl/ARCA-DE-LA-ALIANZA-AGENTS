@@ -131,17 +131,18 @@ def format_ts(seconds: float) -> str:
     return f"{s // 3600:02d}h{(s % 3600) // 60:02d}m{s % 60:02d}s"
 
 
-def extract_frames(video_path: str, out_dir: str, interval_sec: int = 5) -> List[tuple]:
+def extract_frames(video_path: str, out_dir: str, interval_sec: int = 5, start_sec: int = 0, end_sec: Optional[int] = None) -> List[tuple]:
     pattern = os.path.join(out_dir, "frame_%05d.png")
-    cmd = [
-        "ffmpeg", "-hide_banner", "-loglevel", "error",
-        "-i", video_path,
-        "-vf", f"fps=1/{interval_sec}",
-        pattern,
-    ]
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+    if start_sec > 0:
+        cmd += ["-ss", str(start_sec)]
+    cmd += ["-i", video_path]
+    if end_sec is not None and end_sec > start_sec:
+        cmd += ["-t", str(end_sec - start_sec)]
+    cmd += ["-vf", f"fps=1/{interval_sec}", pattern]
     subprocess.run(cmd, check=True)
     frames = sorted(Path(out_dir).glob("frame_*.png"))
-    return [(str(fp), i * interval_sec) for i, fp in enumerate(frames)]
+    return [(str(fp), start_sec + i * interval_sec) for i, fp in enumerate(frames)]
 
 
 def process_frame(
@@ -180,6 +181,7 @@ def process_frame(
     }
     signed = emitter.emit_verified(
         domain="HER",
+        extra_domains=["AUD"],
         action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN",
         fields=claim_fields,
         body=json.dumps(body_obj, ensure_ascii=False, sort_keys=True),
