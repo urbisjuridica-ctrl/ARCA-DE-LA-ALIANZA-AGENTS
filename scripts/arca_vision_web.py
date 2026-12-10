@@ -108,9 +108,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             tg = q.get("tg",[DEFAULT_SYMBOLS])[0]
             self.send_response(200); self.send_header("Content-Type","text/event-stream"); self.send_header("Cache-Control","no-cache"); self.end_headers()
             def emit(o):
-                self.wfile.write(f"data: {json.dumps(o, ensure_ascii=False)}
-
-".encode("utf-8")); self.wfile.flush()
+                self.wfile.write(("data: " + json.dumps(o, ensure_ascii=False) + chr(10)*2).encode("utf-8")); self.wfile.flush()
             inp = Path(vp)
             if not inp.exists():
                 emit({"t":"done","x":"⚠️ Archivo no encontrado."}); return
