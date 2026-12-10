@@ -125,8 +125,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if r["hit"]:
                         hits += 1
                         with open("witness_vision.jsonl", "a", encoding="utf-8") as lf:
-                            lf.write(json.dumps(r, ensure_ascii=False) + "
-")
+                            lf.write(json.dumps(r, ensure_ascii=False) + chr(10))
                     emit({"t":"frame","d":r,"th":base64.b64encode(buf.getvalue()).decode("utf-8")})
                 emit({"t":"done","x":f"✅ Completado: {len(frames)} fotogramas | {hits} hallazgos sellados."})
     def do_POST(self):
