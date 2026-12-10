@@ -68,11 +68,15 @@ def analyze_symbolic_vlm(
     image_path: str,
     model: str = "llama3.2-vision",
     symbolic_target: str = DEFAULT_SYMBOLS,
-    ollama_url: str = "http://127.0.0",
+    ollama_url: str = "http://127.0.0.1:11434/api/generate",
 ) -> Dict[str, Any]:
     """Hermeneutic Channel B: Local VLM visual inspection guided by Codex symbolic definitions."""
-    with open(image_path, "rb") as f:
-        img_b64 = base64.b64encode(f.read()).decode("utf-8")
+    import io
+    im = Image.open(image_path).convert("RGB")
+    im.thumbnail((672, 672), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=85)
+    img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
     prompt = (
         "You are a precision visual analyst for a symbolic cinema archive. "
@@ -96,7 +100,7 @@ def analyze_symbolic_vlm(
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with urllib.request.urlopen(req, timeout=300) as resp:
         raw = json.loads(resp.read().decode("utf-8")).get("response", "{}")
 
     try:
@@ -124,7 +128,7 @@ def sha256_file(path: str) -> str:
 
 def format_ts(seconds: float) -> str:
     s = int(seconds)
-    return f"{s // 3600:02d}:{(s % 3600) // 60:02d}:{s % 60:02d}"
+    return f"{s // 3600:02d}h{(s % 3600) // 60:02d}m{s % 60:02d}s"
 
 
 def extract_frames(video_path: str, out_dir: str, interval_sec: int = 5) -> List[tuple]:
@@ -226,11 +230,14 @@ def main() -> None:
                 results.append(res)
                 if res["hit"]:
                     print(f"✨ HALLAZGO [{res['ts_video']}] -> {res['hekt_header']}")
+                    with open(args.ledger, "a", encoding="utf-8") as lf:
+                        lf.write(json.dumps(res, ensure_ascii=False) + "\n")
 
-    with open(args.ledger, "a", encoding="utf-8") as lf:
-        for r in results:
-            if r["hit"]:
-                lf.write(json.dumps(r, ensure_ascii=False) + "\n")
+    if inp.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+        with open(args.ledger, "a", encoding="utf-8") as lf:
+            for r in results:
+                if r["hit"]:
+                    lf.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     hits = [r for r in results if r["hit"]]
     print(f"✅ Escaneo completado: {len(results)} fotogramas analizados | {len(hits)} hallazgos sellados en {args.ledger}")
