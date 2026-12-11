@@ -40,8 +40,15 @@ def analyze_christic_numbers(image_path: str) -> Dict[str, Any]:
     """Deterministic Channel A: OCR + exact mathematical check for multiples of 3 and digital roots {3, 6, 9}."""
     img = Image.open(image_path).convert("L")
     img = img.resize((img.width * 2, img.height * 2), Image.Resampling.LANCZOS)
-    raw_text = pytesseract.image_to_string(img, config="--psm 6").strip()
-    tokens = re.findall(r"\b\d+\b", raw_text)
+    data = pytesseract.image_to_data(img, config="--psm 6", output_type=pytesseract.Output.DICT)
+    tokens, words = [], []
+    for txt, conf in zip(data["text"], data["conf"]):
+        t = txt.strip()
+        if t and int(float(conf)) >= 60:
+            words.append(t)
+        if t.isdigit() and int(float(conf)) >= 75:
+            tokens.append(t)
+    raw_text = " ".join(words)
     matches = []
     for tok in tokens:
         val = int(tok)
