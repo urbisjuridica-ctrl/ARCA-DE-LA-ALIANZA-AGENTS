@@ -28,9 +28,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif u.path == "/api/media":
             vp = urllib.parse.parse_qs(u.query).get("path",[""])[0]
             if os.path.exists(vp) and (vp.startswith(DOWN_DIR) or vp.startswith(UP_DIR)):
-                self.send_response(200); self.send_header("Content-Type","video/mp4"); self.end_headers()
+                                sz=os.path.getsize(vp); rng=self.headers.get("Range","")
+                a,b=0,sz-1
+                if rng.startswith("bytes="):
+                    pts=rng[6:].split("-"); a=int(pts[0]) if pts[0] else 0; b=int(pts[1]) if len(pts)>1 and pts[1] else sz-1
+                    self.send_response(206); self.send_header("Content-Range",f"bytes {a}-{b}/{sz}")
+                else: self.send_response(200)
+                self.send_header("Content-Type","video/mp4"); self.send_header("Accept-Ranges","bytes"); self.send_header("Content-Length",str(b-a+1)); self.end_headers()
                 with open(vp,"rb") as f:
-                    for ch in iter(lambda: f.read(262144), b""): self.wfile.write(ch)
+                    f.seek(a); rem=b-a+1
+                    while rem>0:
+                        ch=f.read(min(262144,rem))
+                        if not ch: break
+                        self.wfile.write(ch); rem-=len(ch)
         elif u.path == "/api/scan":
             q = urllib.parse.parse_qs(u.query); vp = q.get("path",[""])[0]; iv = max(1,int(q.get("iv",["15"])[0]))
             ss = max(0,int(q.get("ss",["0"])[0] or 0)); er = q.get("es",[""])[0]; ev = int(er) if er.isdigit() else 0

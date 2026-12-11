@@ -13,10 +13,19 @@ pre{background:#070a10;padding:8px;border-radius:6px;overflow-x:auto;font-size:.
 <label>O subir archivo</label><input type="file" id="up" accept="video/*,image/*" onchange="prevU()">
 <label>Modo</label><select id="md"><option value="dual">Doble Canal (OCR 3-6-9 + VLM)</option><option value="ocr">Solo Rápido (3-6-9)</option></select>
 <label>Intervalo (seg)</label><input type="number" id="iv" value="15" min="1">
-<label>Arquetipos</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px"><button type="button" onclick="sp(0)">🌑 Negra Nueva</button><button type="button" onclick="sp(1)">🐸 Heket (Mellizas)</button><button type="button" onclick="sp(2)">⚓ Anclaje Negra Nueva</button><button type="button" onclick="sp(3)">⚖️ Sizigia Cristo-Demiurgo-Heket</button><button type="button" onclick="sp(4)">🩸 Premenstrual</button><button type="button" onclick="sp(5)">☯️ Sizigia Cristo-Mellizas</button><button type="button" onclick="sp(6)">✨ Todo</button></div><textarea id="tg" rows="2">1) Anclaje de la Negra Nueva. 2) Sizigias. 3) Tríadas y umbrales.</textarea>
+<label>Arquetipos</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px"><button type="button" onclick="sp(0)">🌑 Negra Nueva</button><button type="button" onclick="sp(1)">🐸 Heket (Mellizas)</button><button type="button" onclick="sp(2)">⚓ Anclaje Negra Nueva</button><button type="button" onclick="sp(3)">⚖️ Sizigia Cristo-Demiurgo-Heket</button><button type="button" onclick="sp(4)">🩸 Premenstrual</button><button type="button" onclick="sp(5)">☯️ Sizigia Cristo-Mellizas</button><button type="button" onclick="sp(6)">✨ Todo</button></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px"><button type="button" onclick="sp(0)">🌑 Negra Nueva</button><button type="button" onclick="sp(1)">🐸 Heket (Mellizas)</button><button type="button" onclick="sp(2)">⚓ Anclaje Negra Nueva</button><button type="button" onclick="sp(3)">⚖️ Sizigia Cristo-Demiurgo-Heket</button><button type="button" onclick="sp(4)">🩸 Premenstrual</button><button type="button" onclick="sp(5)">☯️ Sizigia Cristo-Mellizas</button><button type="button" onclick="sp(6)">✨ Todo</button></div><textarea id="tg" rows="2">1) Anclaje de la Negra Nueva. 2) Sizigias. 3) Tríadas y umbrales.</textarea>
 <button id="btn" onclick="run()">▶ Iniciar Búsqueda</button><p id="st" style="color:#58a6ff">Listo.</p>
 </div><div class="box"><video id="pl" controls></video></div></div><div id="res"></div></div>
 <script>
+const PR=[
+"Negra Nueva: Nigredo, materia oscura primordial, figura femenina en sombra o rojo intenso, eclipse revelador.",
+"Heket (Mellizas): dualidad especular femenina, hermanas o dobles arquetípicas, símbolo de rana/umbral germinal.",
+"Anclaje de la Negra Nueva: descenso al abismo, fijación o encarnación de la sombra femenina en el plano material.",
+"Sizigia Cristo-Demiurgo-Heket: tríada en tensión entre principio luminoso redentor, estructura arquitectónica/ley del Demiurgo y mediación femenina Heket.",
+"Premenstrual: umbral cíclico, tensión lunar, rojo sangre, crisis previa a la ruptura o transformación.",
+"Sizigia Cristo-Mellizas: conjunción y equilibrio entre el eje crístico central y la dualidad especular de las mellizas.",
+"1) Negra Nueva y Anclaje. 2) Heket (Mellizas). 3) Sizigia Cristo-Demiurgo-Heket y Cristo-Mellizas. 4) Umbral Premenstrual y números 3-6-9."
+];function sp(i){document.getElementById("tg").value=PR[i];}
 const PR=[
 "Negra Nueva: Nigredo, materia oscura primordial, figura femenina en sombra o rojo intenso, eclipse revelador.",
 "Heket (Mellizas): dualidad especular femenina, hermanas o dobles arquetípicas, símbolo de rana/umbral germinal.",
