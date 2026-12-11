@@ -180,8 +180,7 @@ def process_frame(
         "symbolic_channel": sym_res,
     }
     signed = emitter.emit_verified(
-        domain="HER",
-        extra_domains=["AUD"],
+        domain="AUD",
         action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN",
         fields=claim_fields,
         body=json.dumps(body_obj, ensure_ascii=False, sort_keys=True),
