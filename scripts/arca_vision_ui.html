@@ -1,3 +1,43 @@
-es.onerror=()=>{st.textContent="✅ Finalizado.";es.close();btn.disabled=false;};
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>ARCA Vision Studio</title><style>
+body{font-family:system-ui,sans-serif;background:#07090e;color:#e6edf3;margin:0;padding:20px}
+.wrap{max-width:1150px;margin:0 auto}h1{color:#e5b55c;margin:0 0 14px;font-size:1.4rem}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-bottom:16px}
+.box{background:#0f141e;border:1px solid #232d42;border-radius:10px;padding:14px}
+select,input,textarea{width:100%;box-sizing:border-box;background:#090d14;color:#e6edf3;border:1px solid #232d42;border-radius:6px;padding:8px;margin:4px 0 10px}
+button{background:#d49b38;color:#000;border:0;border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer}
+.card{display:grid;grid-template-columns:220px 1fr;gap:14px;background:#0f141e;border:1px solid #232d42;border-radius:10px;padding:12px;margin-bottom:10px}
+.card.hit{border-color:#e5b55c;background:#19150e}img,video{width:100%;border-radius:6px}
+pre{background:#070a10;padding:8px;border-radius:6px;overflow-x:auto;font-size:.75rem;color:#7ee787}
+</style></head><body><div class="wrap"><h1>🏛 ARCA VISION STUDIO · HEKT-NOVA v3.0.7</h1><div class="grid"><div class="box">
+<label>Vídeo en ~/Descargas</label><select id="sel" onchange="prevL()"></select>
+<label>O subir archivo</label><input type="file" id="up" accept="video/*,image/*" onchange="prevU()">
+<label>Modo</label><select id="md"><option value="dual">Doble Canal (OCR 3-6-9 + VLM)</option><option value="ocr">Solo Rápido (3-6-9)</option></select>
+<label>Intervalo (seg)</label><input type="number" id="iv" value="15" min="1">
+<label>Arquetipos</label><textarea id="tg" rows="2">1) Anclaje de la Negra Nueva. 2) Sizigias. 3) Tríadas y umbrales.</textarea>
+<button id="btn" onclick="run()">▶ Iniciar Búsqueda</button><p id="st" style="color:#58a6ff">Listo.</p>
+</div><div class="box"><video id="pl" controls></video></div></div><div id="res"></div></div>
+<script>
+const PR=[
+"Negra Nueva: Nigredo, materia oscura primordial, figura femenina en sombra o rojo intenso, eclipse revelador.",
+"Heket (Mellizas): dualidad especular femenina, hermanas o dobles arquetípicas, símbolo de rana/umbral germinal.",
+"Anclaje de la Negra Nueva: descenso al abismo, fijación o encarnación de la sombra femenina en el plano material.",
+"Sizigia Cristo-Demiurgo-Heket: tríada en tensión entre principio luminoso redentor, estructura arquitectónica/ley del Demiurgo y mediación femenina Heket.",
+"Premenstrual: umbral cíclico, tensión lunar, rojo sangre, crisis previa a la ruptura o transformación.",
+"Sizigia Cristo-Mellizas: conjunción y equilibrio entre el eje crístico central y la dualidad especular de las mellizas.",
+"1) Negra Nueva y Anclaje. 2) Heket (Mellizas). 3) Sizigia Cristo-Demiurgo-Heket y Cristo-Mellizas. 4) Umbral Premenstrual y números 3-6-9."
+];function sp(i){document.getElementById("tg").value=PR[i];}
+function sk(s){const v=document.getElementById('pl');if(v.src){v.currentTime=s;v.play();}}
+function prevL(){const p=document.getElementById('sel').value;if(p)document.getElementById('pl').src='/api/media?path='+encodeURIComponent(p);}
+function prevU(){const f=document.getElementById('up').files[0];if(f)document.getElementById('pl').src=URL.createObjectURL(f);}
+fetch('/api/videos').then(r=>r.json()).then(l=>{const s=document.getElementById('sel');s.innerHTML='<option value="">-- Elige vídeo --</option>';l.forEach(v=>{const o=document.createElement('option');o.value=v.path;o.textContent=v.name;s.appendChild(o);});});
+async function run(){
+  const btn=document.getElementById('btn'),st=document.getElementById('st'),res=document.getElementById('res');
+  let vp=document.getElementById('sel').value;const f=document.getElementById('up').files[0];
+  btn.disabled=true;res.innerHTML='';
+  if(f){st.textContent='Subiendo...';const r=await fetch('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()});vp=(await r.json()).path;}
+  if(!vp){st.textContent='Elige un vídeo.';btn.disabled=false;return;}
+  const es=new EventSource('/api/scan?path='+encodeURIComponent(vp)+'&iv='+document.getElementById('iv').value+'&md='+document.getElementById('md').value+'&tg='+encodeURIComponent(document.getElementById('tg').value));
+  es.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='info')st.textContent=m.x;else if(m.t==='frame'){const d=m.d,div=document.createElement('div');div.className='card'+(d.hit?' hit':'');div.innerHTML='<img src="data:image/jpeg;base64,'+m.th+'" onclick="sk('+m.sec+')"><div><b>['+d.ts_video+'] '+d.hekt_status+'</b><p><b>3-6-9:</b> '+JSON.stringify(d.numeric.matches)+'</p><p><b>Visión:</b> '+d.symbolic.motif+' ('+d.symbolic.confidence+') - '+d.symbolic.visual_evidence+'</p><pre>'+d.hekt_header+'</pre></div>';res.prepend(div);}else if(m.t==='done'){st.textContent=m.x;es.close();btn.disabled=false;}};
+  es.onerror=()=>{st.textContent='✅ Finalizado.';es.close();btn.disabled=false;};
 }
 </script></body></html>
