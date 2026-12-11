@@ -26,21 +26,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps(out).encode("utf-8"))
         elif u.path == "/api/media":
-            vp = urllib.parse.parse_qs(u.query).get("path",[""])[0]
+            vp = urllib.parse.parse_qs(u.query).get("path", [""])[0]
             if os.path.exists(vp) and (vp.startswith(DOWN_DIR) or vp.startswith(UP_DIR)):
-                                sz=os.path.getsize(vp); rng=self.headers.get("Range","")
-                a,b=0,sz-1
-                if rng.startswith("bytes="):
-                    pts=rng[6:].split("-"); a=int(pts[0]) if pts[0] else 0; b=int(pts[1]) if len(pts)>1 and pts[1] else sz-1
-                    self.send_response(206); self.send_header("Content-Range",f"bytes {a}-{b}/{sz}")
-                else: self.send_response(200)
-                self.send_header("Content-Type","video/mp4"); self.send_header("Accept-Ranges","bytes"); self.send_header("Content-Length",str(b-a+1)); self.end_headers()
-                with open(vp,"rb") as f:
-                    f.seek(a); rem=b-a+1
-                    while rem>0:
-                        ch=f.read(min(262144,rem))
-                        if not ch: break
-                        self.wfile.write(ch); rem-=len(ch)
+                import subprocess
+                self.send_response(200)
+                self.send_header("Content-Type", "video/webm")
+                self.end_headers()
+                cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", vp, "-c:v", "libvpx", "-b:v", "1M", "-c:a", "libvorbis", "-f", "webm", "pipe:1"]
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+                try:
+                    for ch in iter(lambda: proc.stdout.read(65536), b""):
+                        self.wfile.write(ch)
+                finally:
+                    proc.kill()
         elif u.path == "/api/scan":
             q = urllib.parse.parse_qs(u.query); vp = q.get("path",[""])[0]; iv = max(1,int(q.get("iv",["15"])[0]))
             ss = max(0,int(q.get("ss",["0"])[0] or 0)); er = q.get("es",[""])[0]; ev = int(er) if er.isdigit() else 0
