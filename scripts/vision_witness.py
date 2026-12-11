@@ -80,7 +80,7 @@ def analyze_symbolic_vlm(
 
     prompt = (
         "You are a precision visual analyst for a symbolic cinema archive. "
-        "Inspect this frame objectively and determine whether it clearly depicts any of the following target motifs:\n"
+        "Be strictly skeptical and factual. Describe ONLY what is literally visible without inventing mythological figures. Set detected=true ONLY if there is unmistakable visual evidence of:\n"
         f"{symbolic_target}\n\n"
         "Respond ONLY with valid JSON using this exact schema:\n"
         '{"detected": true/false, "motif": "short name or none", "confidence": 0.0_to_1.0, "visual_evidence": "concise factual description of what is visible in the frame"}'
@@ -168,14 +168,14 @@ def process_frame(
     claim_fields = {
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
-        "frame_sha256": f_hash,
+        "fhash": f_hash,
         "christic_hit": str(num_res["detected"]).lower(),
         "symbolic_hit": str(sym_res.get("detected", False)).lower(),
     }
     body_obj = {
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
-        "frame_sha256": f_hash,
+        "fhash": f_hash,
         "numeric_channel": num_res,
         "symbolic_channel": sym_res,
     }
@@ -189,7 +189,7 @@ def process_frame(
         "hit": hit,
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
-        "frame_sha256": f_hash,
+        "fhash": f_hash,
         "numeric": num_res,
         "symbolic": sym_res,
         "hekt_header": signed["message"].splitlines()[0],
