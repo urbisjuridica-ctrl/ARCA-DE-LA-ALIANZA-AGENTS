@@ -173,6 +173,7 @@ def process_frame(
 
     hit = num_res["detected"] or sym_res.get("detected", False)
     claim_fields = {
+        "refs": "HER",
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "fhash": f_hash,
@@ -180,6 +181,7 @@ def process_frame(
         "symbolic_hit": str(sym_res.get("detected", False)).lower(),
     }
     body_obj = {
+        "refs": "HER",
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "fhash": f_hash,
@@ -194,6 +196,7 @@ def process_frame(
     )
     return {
         "hit": hit,
+        "refs": "HER",
         "source": re.sub(r"[^A-Za-z0-9_.-]", "_", source_name),
         "ts_video": ts_label,
         "fhash": f_hash,
