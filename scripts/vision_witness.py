@@ -28,7 +28,7 @@ def analyze_symbolic_vlm(p, ocr_context="", model="llama3.2-vision", symbolic_ta
     o = _vlm('Literal physical facts only, no mythology, no hedging. JSON: {"facts":"...","actions":"...","obs":"OBSERVADO or AMBIGUO"}', b64, model)
     facts = str(o.get("facts", "")); acts = str(o.get("actions", ""))
     obs_st = "AMBIGUO" if (any(w in (facts+acts).lower() for w in HEDGE) or not (len(facts) >= 12)) else "OBSERVADO"
-    it = _vlm(f"Facts: {facts}. Actions: {acts}. OCR: {ocr_context}. Rules: {symbolic_target}. Reply JSON: {{\\"rule_id\\":\\"REGLA-... or none\\",\\"narrative_role\\":\\"...\\",\\"symbolic_identity\\":\\"ARCA entity or none\\",\\"code_origin\\":\\"...\\",\\"intermediary\\":\\"...\\",\\"code_destination\\":\\"...\\",\\"confidence\\":0.0}}", b64, model) if obs_st=="OBSERVADO" else {}
+    it = _vlm(f"Facts: {facts}. Actions: {acts}. OCR: {ocr_context}. Rules: {symbolic_target}. Reply JSON: {{\"rule_id\":\"REGLA-... or none\",\"narrative_role\":\"...\",\"symbolic_identity\":\"ARCA entity or none\",\"code_origin\":\"...\",\"intermediary\":\"...\",\"code_destination\":\"...\",\"confidence\":0.0}}", b64, model) if obs_st=="OBSERVADO" else {}
     sid = str(it.get("symbolic_identity", "none")); conf = float(it.get("confidence", 0.0))
     ok = (obs_st=="OBSERVADO" and conf >= 0.85 and sid.lower() not in {"none","ninguno",""} and not any(w in sid.lower() for w in HEDGE))
     it = _vlm(f"Facts: {facts}. Actions: {acts}. OCR: {ocr_context}. Rules: {symbolic_target}. Reply JSON: {{\"rule_id\":\"REGLA-... or none\",\"narrative_role\":\"...\",\"symbolic_identity\":\"ARCA entity or none\",\"code_origin\":\"...\",\"intermediary\":\"...\",\"code_destination\":\"...\",\"confidence\":0.0}}", b64, model) if obs_st=="OBSERVADO" else {}
