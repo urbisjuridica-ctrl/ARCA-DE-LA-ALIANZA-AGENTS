@@ -42,8 +42,9 @@ def extract_frames(vp, od, interval_sec=5, start_sec=0, end_sec=0):
 def process_frame(fp, src, ts, em, use_vlm=True, vlm_model="llama3.2-vision", symbolic_target=DEFAULT_SYMBOLS, video_hash=""):
     fh = sha256_file(fp); nr = analyze_christic_numbers(fp); sr = analyze_symbolic_vlm(fp, nr["ocr_text_snippet"], vlm_model, symbolic_target) if use_vlm else {"detected": False, "skipped": True, "observation_status": "OMITIDO", "semantic_status": "OMITIDO"}
     hit = bool(nr["detected"] or sr["detected"]); s = int(ts); tss = f"{s//3600:02d}h{(s%3600)//60:02d}m{s%60:02d}s"; csrc = re.sub(r"[^A-Za-z0-9_.-]", "_", src)
-    cf = {"refs": "HER", "source": csrc, "ts_video": tss, "fhash": fh, "obs": sr["observation_status"], "sem": sr["semantic_status"], "christic_hit": str(nr["detected"]).lower(), "symbolic_hit": str(sr["detected"]).lower()}
+    rsn = "CONFIRMED_RULE" if hit else ("HEDGED_OR_LOW_CONF" if sr.get("motif","none")!="none" else "NO_VISUAL_MATCH")
+    cf = {"refs": "HER", "vlm": vlm_model, "source": csrc, "ts_video": tss, "fhash": fh, "obs": sr["observation_status"], "sem": sr["semantic_status"], "reason": rsn, "christic_hit": str(nr["detected"]).lower(), "symbolic_hit": str(sr["detected"]).lower()}
     if video_hash: cf["vhash"] = video_hash
-    sg = em.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "ABSTAIN_OR_CLEAN", fields=cf)
+    sg = em.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else ("ABSTAIN" if rsn=="HEDGED_OR_LOW_CONF" else "SCAN_FRAME_CLEAN"), fields=cf)
     hdr = next((v for v in sg.values() if isinstance(v, str) and v.startswith("[H::")), str(sg))
     return {"hit": hit, "source": csrc, "ts_video": tss, "video_sha256": video_hash, "fhash": fh, "pubkey_vis_k1": em.trusted_keys.get(em.key_id, ""), "integrity_status": "FIRMA_OK", "observation_status": sr["observation_status"], "semantic_status": sr["semantic_status"], "numeric": nr, "symbolic": sr, "hekt_header": hdr, "hekt_status": "VALID"}
