@@ -59,5 +59,5 @@ def process_frame(frame_path: str, source_name: str, ts_sec: float, emitter: Sig
     hit = bool(num_res["detected"] or sym_res["detected"]); ts_str = format_ts(ts_sec); clean_src = re.sub(r"[^A-Za-z0-9_.-]", "_", source_name)
     cf = {"refs": "HER", "source": clean_src, "ts_video": ts_str, "fhash": f_hash, "christic_hit": str(num_res["detected"]).lower(), "symbolic_hit": str(sym_res["detected"]).lower()}
     if video_hash: cf["vhash"] = video_hash
-    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", claim_fields=cf, artifact_payload={"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res})
+    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf, artifact_payload={"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res})
     return {"hit": hit, "source": clean_src, "ts_video": ts_str, "video_sha256": video_hash, "fhash": f_hash, "pubkey_vis_k1": emitter.trusted_keys.get(emitter.key_id, ""), "numeric": num_res, "symbolic": sym_res, "hekt_header": signed.header, "hekt_status": signed.verification.status.value}
