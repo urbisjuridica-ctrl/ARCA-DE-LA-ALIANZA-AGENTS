@@ -27,7 +27,10 @@ def analyze_symbolic_vlm(p, ocr_context="", model="llama3.2-vision", symbolic_ta
     b64 = base64.b64encode(buf.getvalue()).decode()
     o = _vlm('Literal physical facts only, no mythology, no hedging. JSON: {"facts":"...","actions":"...","obs":"OBSERVADO or AMBIGUO"}', b64, model)
     facts = str(o.get("facts", "")); acts = str(o.get("actions", ""))
-    obs_st = "AMBIGUO" if (any(w in (facts+acts).lower() for w in HEDGE) or len(facts)=0.85 and sid.lower() not in {"none","ninguno",""} and not any(w in sid.lower() for w in HEDGE))
+    obs_st = "AMBIGUO" if (any(w in (facts+acts).lower() for w in HEDGE) or not (len(facts) >= 12)) else "OBSERVADO"
+    it = _vlm(f"Facts: {facts}. Actions: {acts}. OCR: {ocr_context}. Rules: {symbolic_target}. Reply JSON: {{\"rule_id\":\"REGLA-... or none\",\"narrative_role\":\"...\",\"symbolic_identity\":\"ARCA entity or none\",\"code_origin\":\"...\",\"intermediary\":\"...\",\"code_destination\":\"...\",\"confidence\":0.0}}", b64, model) if obs_st=="OBSERVADO" else {}
+    sid = str(it.get("symbolic_identity", "none")); conf = float(it.get("confidence", 0.0))
+    ok = (obs_st=="OBSERVADO" and conf >= 0.85 and sid.lower() not in {"none","ninguno",""} and not any(w in sid.lower() for w in HEDGE))
     sem_st = "CONFIRMADO" if ok else "ABSTENCION"
     return {"detected": ok, "observation_status": obs_st, "semantic_status": sem_st, "rule_id": str(it.get("rule_id","none")), "visual_identity": facts, "narrative_role": str(it.get("narrative_role","")), "symbolic_identity": sid if ok else f"ABSTENCION ({sid})", "motif": sid, "code_origin": str(it.get("code_origin","none")), "intermediary": str(it.get("intermediary","none")), "code_destination": str(it.get("code_destination","none")), "confidence": conf}
 def extract_frames(vp, od, interval_sec=5, start_sec=0, end_sec=0):
