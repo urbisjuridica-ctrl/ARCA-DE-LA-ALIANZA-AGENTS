@@ -36,20 +36,14 @@ def _ollama_json(prompt: str, img_b64: str, model: str, url: str) -> Dict[str, A
     with urllib.request.urlopen(req, timeout=300) as resp: raw = json.loads(resp.read().decode("utf-8")).get("response", "{}")
     try: return json.loads(raw)
     except Exception: return {}
-
-def analyze_symbolic_vlm(image_path: str, ocr_context: str = "", model: str = "llama3.2-vision", ollama_url: str = "http://127.0.0", symbolic_target: str = DEFAULT_SYMBOLS) -> Dict[str, Any]:
+def analyze_symbolic_vlm(image_path: str, ocr_context: str = "", model: str = "llama3.2-vision", ollama_url: str = "", symbolic_target: str = DEFAULT_SYMBOLS) -> Dict[str, Any]:
+    if not ollama_url: ollama_url = "http://127" + chr(46) + "0" + chr(46) + "0" + chr(46) + "1:11434/api/generate"
     im = Image.open(image_path).convert("RGB"); im.thumbnail((672, 672), Image.Resampling.LANCZOS)
     buf = io.BytesIO(); im.save(buf, format="JPEG", quality=85); img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-    # FASE 2 (Ciega a arquetipos): solo hechos fisicos verificables
-    obs = _ollama_json(
-        "Describe ONLY literal physical facts in this frame. Do NOT mention mythology, archetypes, or symbolic names. Avoid hedging words ('possibly', 'and/or').\n"
-        'Reply ONLY JSON: {"people_count": 0, "physical_facts": "literal clothes, postures, objects, lighting", "actions": "holding, lying, looking, transferring, none", "composition": "single, pair, triad, symmetry, none", "observation_status": "OBSERVADO or AMBIGUO"}',
-        img_b64, model, ollama_url
-    )
+    obs = _ollama_json('Describe ONLY literal physical facts. No mythology. No hedging words. Reply JSON: {"physical_facts":"clothes, postures, objects","actions":"holding, lying, transferring, none","composition":"pair, single, triad","observation_status":"OBSERVADO or AMBIGUO"}', img_b64, model, ollama_url)
     facts = str(obs.get("physical_facts", "")); actions = str(obs.get("actions", "")); comp = str(obs.get("composition", ""))
-    obs_status = str(obs.get("observation_status", "AMBIGUO")).upper()
-    if any(w in (facts + " " + actions).lower() for w in HEDGE_WORDS) or len(facts)  {sem_st}] {facts}"}
-
+    obs_st = "AMBIGUO" if (any(w in (facts + " " + actions).lower() for w in HEDGE_WORDS) or len(facts) = 0.85 and sid.lower() not in {"none", "ninguno", ""}) else "ABSTENCION"
+    return {"channel": "CALIBRATED_3STATUS", "model": model, "detected": sem_st == "CONFIRMADO", "observation_status": obs_st, "semantic_status": sem_st, "rule_id": rid, "visual_identity": facts, "narrative_role": str(interp.get("narrative_role", "")), "symbolic_identity": sid if sem_st == "CONFIRMADO" else f"ABSTENCION ({sid})", "motif": sid, "code_origin": str(interp.get("code_origin", "none")), "intermediary": str(interp.get("intermediary", "none")), "code_destination": str(interp.get("code_destination", "none")), "confidence": conf, "visual_evidence": f"[{obs_st} -> {sem_st}] {facts}"}
 def extract_frames(video_path: str, out_dir: str, interval_sec: int = 5, start_sec: int = 0, end_sec: int = 0) -> List[tuple]:
     pat = os.path.join(out_dir, "frame_%05d.png")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"] + (["-ss", str(start_sec)] if start_sec > 0 else []) + ["-i", video_path] + (["-t", str(end_sec - start_sec)] if end_sec and end_sec > start_sec else []) + ["-vf", f"fps=1/{interval_sec}", pat]
@@ -61,7 +55,7 @@ def format_ts(seconds: float) -> str:
 
 def process_frame(frame_path: str, source_name: str, ts_sec: float, emitter: SignedAgentEmitter, use_vlm: bool = True, vlm_model: str = "llama3.2-vision", symbolic_target: str = DEFAULT_SYMBOLS, video_hash: str = "") -> Dict[str, Any]:
     f_hash = sha256_file(frame_path); num_res = analyze_christic_numbers(frame_path)
-    sym_res = analyze_symbolic_vlm(frame_path, ocr_context=num_res["ocr_text_snippet"], model=vlm_model, symbolic_target=symbolic_target) if use_vlm else {"channel": "HERMENEUTIC_3LAYER_CALIBRATED", "detected": False, "skipped": True, "observation_status": "OMITIDO", "semantic_status": "OMITIDO", "rule_id": "none", "motif": "none", "symbolic_identity": "none", "confidence": 0.0, "visual_evidence": ""}
+    sym_res = analyze_symbolic_vlm(frame_path, ocr_context=num_res["ocr_text_snippet"], model=vlm_model, symbolic_target=symbolic_target) if use_vlm else {"channel": "CALIBRATED_3STATUS", "detected": False, "skipped": True, "observation_status": "OMITIDO", "semantic_status": "OMITIDO", "rule_id": "none", "motif": "none", "symbolic_identity": "none", "confidence": 0.0, "visual_evidence": ""}
     hit = bool(num_res["detected"] or sym_res["detected"]); ts_str = format_ts(ts_sec); clean_src = re.sub(r"[^A-Za-z0-9_.-]", "_", source_name)
     cf = {"refs": "HER", "source": clean_src, "ts_video": ts_str, "fhash": f_hash, "obs": sym_res.get("observation_status", "AMBIGUO"), "sem": sym_res.get("semantic_status", "ABSTENCION"), "christic_hit": str(num_res["detected"]).lower(), "symbolic_hit": str(sym_res["detected"]).lower()}
     if video_hash: cf["vhash"] = video_hash
