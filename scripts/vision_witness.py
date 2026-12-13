@@ -1,7 +1,4 @@
-    raw_bytes = json.dumps({"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res}, sort_keys=True).encode("utf-8")
-    p_hash = hashlib.sha256(raw_bytes).hexdigest()
-    cf["phash"] = p_hash
-    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf)#!/usr/bin/env python3
+#!/usr/bin/env python3
 import base64, hashlib, io, json, os, re, subprocess, tempfile, urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
@@ -62,5 +59,7 @@ def process_frame(frame_path: str, source_name: str, ts_sec: float, emitter: Sig
     hit = bool(num_res["detected"] or sym_res["detected"]); ts_str = format_ts(ts_sec); clean_src = re.sub(r"[^A-Za-z0-9_.-]", "_", source_name)
     cf = {"refs": "HER", "source": clean_src, "ts_video": ts_str, "fhash": f_hash, "christic_hit": str(num_res["detected"]).lower(), "symbolic_hit": str(sym_res["detected"]).lower()}
     if video_hash: cf["vhash"] = video_hash
-    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf, payload_bytes=json.dumps({"source":source_name,"ts":ts_str,"video_sha256":video_hash,"frame_png_sha256":f_hash,"numeric":num_res,"symbolic":sym_res},sort_keys=True).encode("utf-8"))
-    return {"hit": hit, "source": clean_src, "ts_video": ts_str, "video_sha256": video_hash, "fhash": f_hash, "pubkey_vis_k1": emitter.trusted_keys.get(emitter.key_id, ""), "numeric": num_res, "symbolic": sym_res, "hekt_header": signed.header, "hekt_status": signed.verification.status.value}
+    cf["phash"] = hashlib.sha256(json.dumps({"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res}, sort_keys=True).encode("utf-8")).hexdigest()
+    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf)
+    hdr = signed["header"] if isinstance(signed, dict) else signed.header; ver = signed.get("verification", {}) if isinstance(signed, dict) else signed.verification; st = ver.get("status", "VALID") if isinstance(ver, dict) else getattr(ver.status, "value", str(ver.status))
+    return {"hit": hit, "source": clean_src, "ts_video": ts_str, "video_sha256": video_hash, "fhash": f_hash, "pubkey_vis_k1": emitter.trusted_keys.get(emitter.key_id, ""), "numeric": num_res, "symbolic": sym_res, "hekt_header": hdr, "hekt_status": st}
