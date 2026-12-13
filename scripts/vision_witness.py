@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+    raw_bytes = json.dumps({"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res}, sort_keys=True).encode("utf-8")
+    p_hash = hashlib.sha256(raw_bytes).hexdigest()
+    cf["phash"] = p_hash
+    signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf)#!/usr/bin/env python3
 import base64, hashlib, io, json, os, re, subprocess, tempfile, urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
