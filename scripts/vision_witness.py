@@ -27,6 +27,23 @@ def analyze_christic_numbers(image_path: str) -> Dict[str, Any]:
         if t.isdigit() and int(float(conf)) >= 75: tokens.append(t)
     matches = [{"raw": t, "value": int(t), "multiple_of_3": True, "digital_root": digital_root(int(t))} for t in tokens if is_christic_number(int(t))]
     return {"channel": "NUMERIC_3_6_9", "ocr_text_snippet": " ".join(words)[:300], "detected": len(matches) > 0, "matches": matches}
+def analyze_symbolic_vlm(image_path: str, ocr_context: str = "", model: str = "llama3.2-vision", ollama_url: str = "http://127.0.0.1:11434/api/generate", symbolic_target: str = DEFAULT_SYMBOLS) -> Dict[str, Any]:
+    im = Image.open(image_path).convert("RGB"); im.thumbnail((672, 672), Image.Resampling.LANCZOS)
+    buf = io.BytesIO(); im.save(buf, format="JPEG", quality=85)
+    img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+    prompt = (
+        "Strict rule: SYMBOLIC IDENTITY != VISUAL APPEARANCE. Separate analysis into 3 layers grounded in narrative function and on-screen OCR text.\n"
+        f"OCR text: {ocr_context or '(none)'}\nTarget ontology: {symbolic_target}\n"
+        'Reply ONLY valid JSON: {"visual_identity":"literal visual description","narrative_role":"action or state (dormition/latency, transfer, mediation)","symbolic_identity":"ARCA entity ONLY if justified, else none","code_origin":"Negra Nueva Achamoth or none","intermediary":"Cristo, Sara, or none","code_destination":"Heket Barbelo or none","detected":true/false,"confidence":0.0}'
+    )
+    req = urllib.request.Request(ollama_url, data=json.dumps({"model": model, "prompt": prompt, "images": [img_b64], "stream": False, "format": "json"}).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=300) as resp: raw = json.loads(resp.read().decode("utf-8")).get("response", "{}")
+    try: p = json.loads(raw)
+    except Exception: p = {"detected": False, "symbolic_identity": "none", "confidence": 0.0, "visual_identity": raw[:180], "narrative_role": ""}
+    sid = str(p.get("symbolic_identity", "none"))
+    det = bool(p.get("detected", False)) and sid.lower() not in {"none", "ninguno", ""}
+    return {"channel": "HERMENEUTIC_3LAYER", "model": model, "detected": det, "visual_identity": str(p.get("visual_identity", "")), "narrative_role": str(p.get("narrative_role", "")), "symbolic_identity": sid, "motif": sid, "code_origin": str(p.get("code_origin", "none")), "intermediary": str(p.get("intermediary", "none")), "code_destination": str(p.get("code_destination", "none")), "confidence": float(p.get("confidence", 0.0)), "visual_evidence": f"[Visual] {p.get('visual_identity','')} | [Narrativa] {p.get('narrative_role','')} | [Flujo] {p.get('code_origin','none')} -> {p.get('intermediary','none')} -> {p.get('code_destination','none')}"}
+
 def extract_frames(video_path: str, out_dir: str, interval_sec: int = 5, start_sec: int = 0, end_sec: int = 0) -> List[tuple]:
     pat = os.path.join(out_dir, "frame_%05d.png")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"] + (["-ss", str(start_sec)] if start_sec > 0 else []) + ["-i", video_path] + (["-t", str(end_sec - start_sec)] if end_sec and end_sec > start_sec else []) + ["-vf", f"fps=1/{interval_sec}", pat]
