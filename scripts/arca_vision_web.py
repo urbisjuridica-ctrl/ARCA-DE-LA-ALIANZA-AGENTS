@@ -3,7 +3,7 @@ import base64, glob, http.server, io, json, os, socketserver, tempfile, urllib.p
 from pathlib import Path
 from PIL import Image
 from hekt_nova.agent_runtime import SignedAgentEmitter
-from scripts.vision_witness import DEFAULT_SYMBOLS, extract_frames, process_frame
+from scripts.vision_witness import DEFAULT_SYMBOLS, extract_frames, process_frame, sha256_file
 
 HOST, PORT = "127.0.0.1", 8790
 DOWN_DIR = os.path.expanduser("~/Descargas")
@@ -48,12 +48,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             inp = Path(vp)
             if not inp.exists(): emit({"t":"done","x":"⚠️ Archivo no encontrado."}); return
             em = SignedAgentEmitter("vision-web", key_id="vis-k1", audience="codex-cinema")
+            vh = sha256_file(str(inp))
             with tempfile.TemporaryDirectory(prefix="arca_web_") as td:
                 frames = [(str(inp),0.0)] if inp.suffix.lower() in {".png",".jpg",".jpeg",".webp"} else extract_frames(str(inp),td,interval_sec=iv,start_sec=ss,end_sec=ev)
                 tot = max(1,len(frames)); emit({"t":"info","x":f"🎞️ Analizando {len(frames)} fotogramas...","pct":5}); hits = 0
                 for i,(fp,ts) in enumerate(frames,1):
                     emit({"t":"info","x":f"🔍 Fotograma {i}/{len(frames)}...","pct":int((i-1)*100/tot)})
-                    r = process_frame(fp,inp.name,ts,em,use_vlm=(md=="dual"),symbolic_target=tg)
+                    r = process_frame(fp,inp.name,ts,em,use_vlm=(md=="dual"),symbolic_target=tg, video_hash=vh)
                     im = Image.open(fp).convert("RGB"); im.thumbnail((340,200),Image.Resampling.LANCZOS); buf = io.BytesIO(); im.save(buf,format="JPEG",quality=80)
                     if r["hit"]:
                         hits += 1
