@@ -61,5 +61,5 @@ def process_frame(frame_path: str, source_name: str, ts_sec: float, emitter: Sig
     if video_hash: cf["vhash"] = video_hash
     cf["phash"] = hashlib.sha256(json.dumps({"source": source_name, "ts": ts_str, "video_sha256": video_hash, "frame_png_sha256": f_hash, "numeric": num_res, "symbolic": sym_res}, sort_keys=True).encode("utf-8")).hexdigest()
     signed = emitter.emit_verified(domain="AUD", action="ATTEST_FRAME" if hit else "SCAN_FRAME_CLEAN", fields=cf)
-    hdr = signed["header"] if isinstance(signed, dict) else signed.header; ver = signed.get("verification", {}) if isinstance(signed, dict) else signed.verification; st = ver.get("status", "VALID") if isinstance(ver, dict) else getattr(ver.status, "value", str(ver.status))
+    hdr = next((v for v in signed.values() if isinstance(v, str) and v.startswith("[H::")), str(signed)) if isinstance(signed, dict) else signed.header; ver = signed.get("verification", {}) if isinstance(signed, dict) else signed.verification; st = ver.get("status", "VALID") if isinstance(ver, dict) else getattr(ver.status, "value", str(ver.status))
     return {"hit": hit, "source": clean_src, "ts_video": ts_str, "video_sha256": video_hash, "fhash": f_hash, "pubkey_vis_k1": emitter.trusted_keys.get(emitter.key_id, ""), "numeric": num_res, "symbolic": sym_res, "hekt_header": hdr, "hekt_status": st}
