@@ -13,7 +13,7 @@ def sha256_file(p):
 def analyze_christic_numbers(p):
     im = Image.open(p).convert("L"); im = im.resize((im.width*2, im.height*2))
     d = pytesseract.image_to_data(im, config="--psm 6", output_type=pytesseract.Output.DICT)
-    toks = [t.strip() for t, c in zip(d["text"], d["conf"]) if t.strip().isdigit() and int(float(c)) >= 75]
+    toks = [t.strip() for t, c in zip(d["text"], d["conf"]) if t.strip().isdigit() and int(float(c)) >= 90]
     m = [{"raw": t, "value": int(t), "digital_root": (9 if int(t)%9==0 else int(t)%9)} for t in toks if int(t)>0 and int(t)%3==0]
     return {"ocr_text_snippet": " ".join(w.strip() for w, c in zip(d["text"], d["conf"]) if w.strip() and int(float(c))>=60)[:250], "detected": len(m)>0, "matches": m}
 def _vlm(pr, b64, m):
