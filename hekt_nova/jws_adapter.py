@@ -71,3 +71,13 @@ def sign_rfc7515_detached_jws(payload_str: str, kid: str, priv_hex: str) -> dict
     si = f"{b64u(hdr)}.{b64u(payload_str.encode('utf-8'))}".encode("ascii")
     sig = b64u(Ed25519PrivateKey.from_private_bytes(bytes.fromhex(priv_hex)).sign(si))
     return {"signing_input": si.decode("ascii"), "detached_jws": f"{b64u(hdr)}..{sig}"}
+
+
+def sign_rfc7515_detached_jws(payload_str: str, kid: str, priv_hex: str) -> dict:
+    import base64, json
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    b64u = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode("ascii")
+    hdr = json.dumps({"alg": "EdDSA", "crv": "Ed25519", "kid": kid, "typ": "application/hekt-nova+jws"}, separators=(",", ":")).encode("utf-8")
+    si = f"{b64u(hdr)}.{b64u(payload_str.encode())}".encode("ascii")
+    sig = b64u(Ed25519PrivateKey.from_private_bytes(bytes.fromhex(priv_hex)).sign(si))
+    return {"signing_input": si.decode("ascii"), "detached_jws": f"{b64u(hdr)}..{sig}"}
