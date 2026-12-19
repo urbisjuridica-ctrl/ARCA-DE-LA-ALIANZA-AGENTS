@@ -1,11 +1,11 @@
 ```text
-[H::HER] kid=custody-k2 | aud=arca-cinema-benchmark | ts=1797707912 | nonce=70959a9d3f0c7af4 | refs=EPI,VER | subject=Ray_Gunn_Complete_00_00_to_01_22 | anchored_entity=Negra_Nueva_Achamoth_Levity_Love | pleromatic_entity=Venus_Nova_Heket_Barbelo | motif=Archontic_Code_Transmutation | bound=symbolic_only | literal_claim=FALSE | utc=2026-12-19T19:18:32Z | agent=hekt-nova-hermeneutic-witness | sig=c9e5de75a23057542f0f82ad8e04f500b6feca9f2ebbf2be15ea1f0a94b33bc25972de7041aba5a1b6b1c064300687f5c3cc3877cc3b529e40248a51848d9a02 -> emit=BRIDGE_HUMAN_AI
+[H::HER] kid=custody-k2 | aud=arca-cinema-benchmark | ts=1797709808 | nonce=0307c007642715d5 | refs=EPI,VER | subject=Ray_Gunn_Complete_00_00_to_01_22 | anchored_entity=Negra_Nueva_Achamoth_Levity_Love | pleromatic_entity=Venus_Nova_Heket_Barbelo | motif=Archontic_Code_Transmutation | bound=symbolic_only | literal_claim=FALSE | utc=2026-12-19T19:50:08Z | agent=hekt-nova-hermeneutic-witness | sig=6072cd926f450bd74bd82f2c8d67803065b1f5bebeb839f4be2303cd43cba1c8dac43fd4f7fc989d1e432670d6bd3e21bdea70245241a447e4a389ee852e800a -> emit=BRIDGE_HUMAN_AI
 ```
 
 # Análisis Hermenéutico: *Ray Gunn* — El Anclaje de Negra Nueva Achamoth (*Levity Love*) y la Transmutación del Código Arcóntico por Venus Nova (*Heket Barbelo*)
 
 * **Obra analizada:** *Ray Gunn* (secuencia completa `00:00`–`01:22` en dos partes).
-* **Fecha de registro:** 2026-12-19T19:18:32Z
+* **Fecha de registro:** 2026-12-19T19:50:08Z
 * **Marco de lectura:** Benchmark Hermenéutico del Arca (`analisis_peliculas/` · **HEKT-NOVA v3.0.7**).
 
 ---
