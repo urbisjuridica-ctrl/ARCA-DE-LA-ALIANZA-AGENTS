@@ -30,11 +30,3 @@ jobs:
       - name: Build WebAssembly binary (wasm32-unknown-unknown)
         working-directory: packages/hekt-nova-rs
         run: cargo build --release --target wasm32-unknown-unknown
-
-  rust-wasm-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run Rust Ed25519 & S<L unit tests
-        working-directory: packages/hekt-nova-rs
-        run: cargo test

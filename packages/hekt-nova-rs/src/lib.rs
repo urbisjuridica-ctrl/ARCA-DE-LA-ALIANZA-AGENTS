@@ -180,7 +180,6 @@ fn is_canonical_s(s_bytes: &[u8; 32]) -> bool {
     false
 }
 
-#[wasm_bindgen]
 pub fn verify_header_signature_wasm(payload: &str, sig_hex: &str, pub_hex: &str) -> bool {
     use ed25519_dalek::{Signature, Verifier, VerifyingKey};
     let Ok(sig_vec) = hex::decode(sig_hex.trim()) else { return false; };
