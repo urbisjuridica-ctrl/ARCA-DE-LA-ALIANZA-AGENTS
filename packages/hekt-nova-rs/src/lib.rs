@@ -196,3 +196,24 @@ pub fn verify_header_signature_wasm(payload: &str, sig_hex: &str, pub_hex: &str)
     let sig = Signature::from_bytes(&sig_arr);
     vk.verify(payload.as_bytes(), &sig).is_ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_rejects_malleated_high_s_scalar() {
+        let mut high_s = [0xffu8; 32];
+        assert!(!is_canonical_s(&high_s));
+        high_s[31] = 0x00;
+        assert!(is_canonical_s(&high_s));
+    }
+
+    #[test]
+    fn test_rejects_invalid_hex_or_torsion_key() {
+        assert!(!verify_header_signature_wasm("[H::AUD] a=1 -> emit=OK", "zz", "00"));
+        let zero_pub = "00".repeat(32);
+        let dummy_sig = "11".repeat(64);
+        assert!(!verify_header_signature_wasm("[H::AUD] a=1 -> emit=OK", &dummy_sig, &zero_pub));
+    }
+}
