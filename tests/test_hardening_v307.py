@@ -118,3 +118,13 @@ def test_real_ledger_producers_concurrent_chain_continuity(tmp_path):
         assert ret == by_hash[ret["record_hash"]]
     for idx in range(1, len(rows)):
         assert rows[idx]["prev_hash"] == rows[idx - 1]["record_hash"]
+
+def test_default_nonce_store_prefers_redis_when_configured(monkeypatch, tmp_path):
+    from hekt_nova.nonce_store import get_default_nonce_store, RedisNonceStore, SqliteNonceStore
+    monkeypatch.delenv("HEKT_REDIS_URL", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    s_local = get_default_nonce_store(db_path=str(tmp_path / "fallback.sqlite3"))
+    assert isinstance(s_local, SqliteNonceStore)
+    monkeypatch.setenv("HEKT_REDIS_URL", "redis://localhost:6379/0")
+    s_dist = get_default_nonce_store(db_path=str(tmp_path / "unused.sqlite3"))
+    assert isinstance(s_dist, RedisNonceStore)

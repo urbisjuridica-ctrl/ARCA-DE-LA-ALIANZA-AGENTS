@@ -160,3 +160,39 @@ pub extern "C" fn hekt_verify_utf8_ptr(ptr: *const u8, len: usize) -> u32 {
         _ => 1,
     }
 }
+
+const ED25519_L: [u8; 32] = [
+    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58,
+    0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10,
+];
+
+fn is_canonical_s(s_bytes: &[u8; 32]) -> bool {
+    for i in (0..32).rev() {
+        if s_bytes[i] < ED25519_L[i] {
+            return true;
+        }
+        if s_bytes[i] > ED25519_L[i] {
+            return false;
+        }
+    }
+    false
+}
+
+#[wasm_bindgen]
+pub fn verify_header_signature_wasm(payload: &str, sig_hex: &str, pub_hex: &str) -> bool {
+    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+    let Ok(sig_vec) = hex::decode(sig_hex.trim()) else { return false; };
+    let Ok(pub_vec) = hex::decode(pub_hex.trim()) else { return false; };
+    let Ok(sig_arr): Result<[u8; 64], _> = sig_vec.try_into() else { return false; };
+    let Ok(pub_arr): Result<[u8; 32], _> = pub_vec.try_into() else { return false; };
+    let mut s_part = [0u8; 32];
+    s_part.copy_from_slice(&sig_arr[32..64]);
+    if !is_canonical_s(&s_part) {
+        return false;
+    }
+    let Ok(vk) = VerifyingKey::from_bytes(&pub_arr) else { return false; };
+    let sig = Signature::from_bytes(&sig_arr);
+    vk.verify(payload.as_bytes(), &sig).is_ok()
+}

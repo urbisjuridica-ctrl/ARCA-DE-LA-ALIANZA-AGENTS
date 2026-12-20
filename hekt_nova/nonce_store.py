@@ -97,3 +97,10 @@ class RedisNonceStore:
             return ReserveResult.RESERVED if ok else ReserveResult.DUPLICATE
         except Exception:
             return ReserveResult.STORE_UNAVAILABLE
+
+def get_default_nonce_store(db_path: str = "hekt_nonces.sqlite3", redis_url: str | None = None):
+    import os
+    url = (redis_url or os.getenv("HEKT_REDIS_URL") or os.getenv("REDIS_URL") or "").strip()
+    if url:
+        return RedisNonceStore(url)
+    return SqliteNonceStore(db_path=db_path)

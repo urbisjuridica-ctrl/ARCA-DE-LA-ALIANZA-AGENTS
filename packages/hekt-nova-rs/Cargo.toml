@@ -9,3 +9,5 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+ed25519-dalek = { version = "2.1", default-features = false, features = ["alloc"] }
+hex = "0.4"

@@ -3,8 +3,8 @@ from pathlib import Path
 import hashlib, json
 import threading, time
 _NONCE_LOCK = threading.Lock()
-from hekt_nova.nonce_store import SqliteNonceStore, ReserveResult, NonceStore
-_DEFAULT_NONCE_STORE = SqliteNonceStore()
+from hekt_nova.nonce_store import SqliteNonceStore, get_default_nonce_store, ReserveResult, NonceStore
+_DEFAULT_NONCE_STORE = get_default_nonce_store()
 _NONCE_LOCK = threading.Lock()
 from hekt_nova.crypto_signer import is_valid_ed25519_pubkey
 from dataclasses import dataclass
