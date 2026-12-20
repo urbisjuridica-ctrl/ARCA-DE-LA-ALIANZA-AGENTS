@@ -206,7 +206,7 @@ def record_unchecked_claim(
         with open(ledger_path, "r", encoding="utf-8") as f:
             lines = [ln.strip() for ln in f if ln.strip()]
             if lines:
-                prev_hash = json.loads(lines[-1]).get("row_hash", prev_hash)
+                prev_hash = json.loads(lines[-1]).get("record_hash", prev_hash)
 
     entry = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -216,8 +216,9 @@ def record_unchecked_claim(
         "check_sha256": None,
         "prev_hash": prev_hash,
     }
-    entry["row_hash"] = hashlib.sha256(
+    entry["record_hash"] = hashlib.sha256(
         json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
+    entry["row_hash"] = entry["record_hash"]
     _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
     return entry

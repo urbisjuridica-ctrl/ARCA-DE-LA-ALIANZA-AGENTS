@@ -222,10 +222,14 @@ def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authen
                 res = VerificationResult(status="REJECTED", reason="SIGNATURE_REQUIRED_FOR_DOMAIN", domains=parsed.domains, action=parsed.action)
             elif "sig" in parsed.fields or "kid" in parsed.fields or trusted_keys is not None:
                 kid, sig = parsed.fields.get("kid"), parsed.fields.get("sig")
+                _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0"))) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
+                _revoked_now = bool(_tb_chk and _tb_chk.get("key_standing_at_check") == "revoked")
                 if not sig:
                     res = VerificationResult(status="REJECTED", reason="MISSING_SIGNATURE", domains=parsed.domains, action=parsed.action)
                 elif not SIG_RE.match(sig):
                     res = VerificationResult(status="REJECTED", reason="INVALID_SIGNATURE_FORMAT", domains=parsed.domains, action=parsed.action)
+                elif _revoked_now:
+                    res = VerificationResult(status="REJECTED", reason="KEY_REVOKED_AT_SIGNING_TIME", domains=parsed.domains, action=parsed.action)
                 elif not kid or not trusted_keys or kid not in trusted_keys:
                     res = VerificationResult(status="REJECTED", reason="UNKNOWN_KEY_ID", domains=parsed.domains, action=parsed.action)
                 elif not is_valid_ed25519_pubkey(trusted_keys[kid]):
@@ -305,4 +309,9 @@ def evaluate_trust_bundle_key(kid: str, msg_ts: int, bundle_path: str = "trust_b
         if msg_ts >= rev_epoch:
             return {"kid": kid, "key_standing_at_check": "revoked", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
         return {"kid": kid, "key_standing_at_check": "active", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
+    grace_until = kinfo.get("grace_until")
+    if grace_until:
+        grace_epoch = int(datetime.fromisoformat(grace_until.replace("Z", "+00:00")).timestamp())
+        if msg_ts <= grace_epoch:
+            return {"kid": kid, "key_standing_at_check": "grace", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
     return {"kid": kid, "key_standing_at_check": kinfo.get("status", "active"), "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
