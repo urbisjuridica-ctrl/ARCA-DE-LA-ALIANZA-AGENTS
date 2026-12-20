@@ -23,7 +23,8 @@
       "status": "active",
       "valid_from": "2026-12-01T00:00:00Z",
       "grace_until": "2027-01-01T00:00:00Z",
-      "revoked_at": null
+      "revoked_at": null,
+      "note": "illustrative_placeholder_key_for_schema_validation"
     }
   }
 }

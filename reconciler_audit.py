@@ -28,8 +28,31 @@ def _locked_append_line(path_obj, line_str: str) -> None:
         with open(path_obj, 'a+', encoding='utf-8') as fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
             try:
+                fh.seek(0)
+                existing = [ln.strip() for ln in fh.read().splitlines() if ln.strip()]
+                obj = json.loads(line_str)
+                if "prev_hash" in obj:
+                    last_h = "0" * 64
+                    if existing:
+                        lo = json.loads(existing[-1])
+                        last_h = lo.get("record_hash") or lo.get("row_hash") or last_h
+                    if obj["prev_hash"] != last_h:
+                        obj["prev_hash"] = last_h
+                        if "row_hash" in obj and "verdict" in obj and obj["verdict"] in ("MATCH", "MISMATCH"):
+                            base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}
+                            h_new = hashlib.sha256(json.dumps(base, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+                            obj["row_hash"] = h_new
+                            obj["record_hash"] = h_new
+                        elif "verdict" in obj and obj["verdict"] == "NOT_CHECKED":
+                            base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}
+                            h_new = hashlib.sha256(json.dumps(base, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+                            obj["record_hash"] = h_new
+                            obj["row_hash"] = h_new
+                        else:
+                            base = {k: v for k, v in obj.items() if k != "record_hash"}
+                            obj["record_hash"] = _canonical_sha256(base)
                 fh.seek(0, 2)
-                fh.write(line_str)
+                fh.write(json.dumps(obj, sort_keys=True, ensure_ascii=False) + "\n")
                 fh.flush()
             finally:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)

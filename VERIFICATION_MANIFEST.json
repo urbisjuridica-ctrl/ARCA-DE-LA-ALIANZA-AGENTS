@@ -2,9 +2,9 @@
   "protocol": "HEKT-NOVA v3.0.7",
   "version": "3.0.7",
   "branch": "main",
-  "generated_at_utc": "2026-12-20T12:17:16Z",
+  "generated_at_utc": "2026-12-20T12:25:13Z",
   "hash_algorithm": "SHA-256",
-  "base_commit": "52c5108cc5a35124998dc3fa9998a312b4a3b76b",
+  "base_commit": "80346dad87b8adea0b323abe3a9824bba0252c7e",
   "reproduce_command": "pytest -v && (cd packages/hekt-nova-ts && npm test) && python3 benchmark/a2a_pilot.py",
   "sha256": {
     "README.md": "3e8cf5dce10b292dc9c0830d79feb968a586c9169eae1f0fa4bbb6fa8d039697",
@@ -33,10 +33,10 @@
     "benchmark/a2a_pilot_results.json": "fb0c123be0c4825c0d5c2d29f80d7a91454ea3329ad80986254604a21e46bc26",
     ".github/workflows/ci.yml": "3c1f4811c51240e4f969dd297cfc43c05ece7abe111ae18b19d98c8cc98a45be",
     ".github/workflows/publish.yml": "01d00696e8dd07e18092e6746d4d5cf53674888de5df625a78d29f158047108c",
-    "trust_bundle.json": "b5e48c5971df8b029a02917dac8834214c4ff172b7296cad105ef341a9a0faeb",
-    "tests/test_hardening_v307.py": "8cac18160375e4f438c152b2bada8ed8a68d9ae05b707cf732ad6af470cd876c",
+    "trust_bundle.json": "b7385dc91f8711bda8e2c1a7e2adcb9d47c3890ae074486fc9d947b14613fba3",
+    "tests/test_hardening_v307.py": "721b658ff6ab1dc23fd90c5d0119ddf40263ec7f08b12d631e5a53bf0dc90c37",
     "hekt_nova/sidecar_proxy.py": "028af051cdf0b024b2a5fd09877c8ae0b47050a0a89e867af1cf059077185801",
-    "hekt_nova/reconciler_audit.py": "ef66f72137ef73675685076526874e388b8628c9cd2a1e96a1b0635ba4898568"
+    "hekt_nova/reconciler_audit.py": "13c84b4f12b56e052986a73f6d2f5b90473720f6b8950eb01a8aad7c322a7b96"
   },
   "protocol_version": "3.0.7"
 }
