@@ -55,6 +55,9 @@ class VerificationResult:
     action: Optional[str] = None
     computed_sha256: Optional[str] = None
     row_hash: Optional[str] = None
+    key_standing_at_check: Optional[str] = None
+    trust_bundle_sha256: Optional[str] = None
+    verified_at_utc: Optional[str] = None
 
     def to_json(self) -> str:
         return json.dumps(self.__dict__, ensure_ascii=False, sort_keys=True)

@@ -2,6 +2,27 @@ import fcntl
 import threading
 _LEDGER_LOCK = threading.Lock()
 
+
+def _locked_append_chained(path_obj, build_entry_fn):
+    import os
+    with _LEDGER_LOCK:
+        with open(path_obj, 'a+', encoding='utf-8') as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                fh.seek(0)
+                lines = [ln.strip() for ln in fh.read().splitlines() if ln.strip()]
+                prev_h = "0" * 64
+                if lines:
+                    last_obj = json.loads(lines[-1])
+                    prev_h = last_obj.get("record_hash") or last_obj.get("row_hash") or prev_h
+                entry = build_entry_fn(prev_h)
+                fh.seek(0, 2)
+                fh.write(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n")
+                fh.flush()
+                return entry
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
 def _locked_append_line(path_obj, line_str: str) -> None:
     with _LEDGER_LOCK:
         with open(path_obj, 'a+', encoding='utf-8') as fh:

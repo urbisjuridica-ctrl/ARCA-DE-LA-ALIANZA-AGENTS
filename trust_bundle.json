@@ -16,6 +16,14 @@
       "valid_from": "2026-12-20T11:10:00Z",
       "grace_until": null,
       "revoked_at": null
+    },
+    "grace-k1": {
+      "alg": "Ed25519",
+      "pub_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "status": "active",
+      "valid_from": "2026-12-01T00:00:00Z",
+      "grace_until": "2027-01-01T00:00:00Z",
+      "revoked_at": null
     }
   }
 }

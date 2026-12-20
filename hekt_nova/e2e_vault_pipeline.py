@@ -1,5 +1,4 @@
-from hekt_nova.reconciler_audit import _locked_append_line, _LEDGER_LOCK
-import fcntl
+from hekt_nova.reconciler_audit import _locked_append_line
 """
 Pipeline E2E Soberano de HEKT-NOVA v3.0.4:
 Une en un único flujo auditable:
