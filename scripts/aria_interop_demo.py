@@ -72,7 +72,7 @@ def run_harness(endpoint=None):
         va = verify_message(SignedAgentEmitter("x", key_id="custody-k3", audience="bad").emit_verified("AUD", "VERIFY_TRACE", {}, body="x")["message"], trusted_keys=trust, expected_audience="aria-interop", bundle_path=str(tbf))
         negs["wrong_audience"] = hekt_reason_to_jsonrpc_code(va.reason)[0]
         re_em = SignedAgentEmitter("r", key_id="custody-k2", audience="aria-interop")
-        vr2 = verify_message(re_em.emit_verified("AUD", "VERIFY_TRACE", {}, body="r")["message"], trusted_keys={**trust, **re_em.trusted_keys}, expected_audience="aria-interop", now_ts=1797765050, bundle_path=str(tbf))
+        vr2 = verify_message(re_em.emit_verified("AUD", "VERIFY_TRACE", {"ts": "1797765050"}, body="r")["message"], trusted_keys={**trust, **re_em.trusted_keys}, expected_audience="aria-interop", now_ts=1797765050, bundle_path=str(tbf))
         negs["revoked_key"] = hekt_reason_to_jsonrpc_code(vr2.reason)[0]
         px.shutdown()
         if up: up.shutdown()
