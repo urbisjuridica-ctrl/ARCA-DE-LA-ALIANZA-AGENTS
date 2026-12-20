@@ -226,6 +226,8 @@ def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authen
             elif "sig" in parsed.fields or "kid" in parsed.fields or trusted_keys is not None:
                 kid, sig = parsed.fields.get("kid"), parsed.fields.get("sig")
                 _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0")), bundle_path=bundle_path) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
+                if trusted_keys is None and _tb_chk and _tb_chk.get("pub_hex"):
+                    trusted_keys = {kid: _tb_chk["pub_hex"]}
                 _revoked_now = bool(_tb_chk and _tb_chk.get("key_standing_at_check") == "revoked")
                 if not sig:
                     res = VerificationResult(status="REJECTED", reason="MISSING_SIGNATURE", domains=parsed.domains, action=parsed.action)

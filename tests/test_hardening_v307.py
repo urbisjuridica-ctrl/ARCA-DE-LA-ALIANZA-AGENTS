@@ -90,7 +90,7 @@ def test_verify_message_accepts_grace_window_key(tmp_path):
     tmp_tb = tmp_path / "grace_tb.json"
     tmp_tb.write_text(json.dumps(tb, indent=2) + "\n", encoding="utf-8")
     signed = em.emit_verified("AUD", "VERIFY_TRACE", {}, body="Grace test")["message"]
-    res = verify_message(signed, trusted_keys=em.trusted_keys, expected_audience="grace-aud", bundle_path=str(tmp_tb))
+    res = verify_message(signed, trusted_keys=None, expected_audience="grace-aud", bundle_path=str(tmp_tb))
     assert res.status == "VALID"
     assert res.key_standing_at_check == "grace"
     assert len(res.trust_bundle_sha256) == 64
