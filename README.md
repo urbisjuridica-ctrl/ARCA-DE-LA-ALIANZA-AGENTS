@@ -210,7 +210,7 @@ Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2ap
 | :--- | :---: | :---: | :---: |
 | **A (A2A Plain Text / JSON sin verificador)** | `1/5` (`20.0%`) | `0.001 ms` | `5.0` / `52.0` tok |
 | **B (A2A + HEKT-NOVA solo sintaxis)** | `1/5` (`20.0%`) | `0.145 ms` | `89.6` / `145.2` tok |
-| **C (A2A + HEKT-NOVA v3.0.7 Fail-Closed)** | **`5/5` (`100.0%`)** | **`6.555 ms`** | `89.6` / `145.2` tok |
+| **C (A2A + HEKT-NOVA v3.0.7 Fail-Closed)** | **`5/5` (`100.0%`)** | **`7.76 ms`** | `89.6` / `145.2` tok |
 
 ### Adopción Drop-in (3 líneas): Python, TypeScript y Sidecar Zero-Code
 

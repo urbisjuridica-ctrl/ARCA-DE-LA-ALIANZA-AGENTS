@@ -64,6 +64,12 @@ def sign_header_payload(canonical_header: str, private_key_hex: str) -> str:
     return priv.sign(canonical_header.encode("utf-8")).hex()
 
 def verify_header_signature(header_without_sig: str, sig_hex: str, public_hex: str) -> bool:
+    try:
+        _sr = bytes.fromhex(sig_hex)
+        if len(_sr) != 64 or int.from_bytes(_sr[32:64], "little") >= ED25519_L:
+            return False
+    except Exception:
+        return False
     if not is_valid_ed25519_pubkey(public_hex):
         return False
     msg = header_without_sig.strip().encode("utf-8")

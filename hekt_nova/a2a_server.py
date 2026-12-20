@@ -38,7 +38,7 @@ class HektA2AServer:
         msg = params.get("message") or {}
         res = verify_a2a_message(msg, trusted_keys=self.trusted_keys, expected_audience=self.expected_audience)
         if res.status != "VALID":
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32001, "message": f"HEKT_REJECTED:{res.reason}"}}
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32052, "message": f"HEKT_REJECTED:{res.reason}"}}
         attest = self.emitter.emit_verified(
             "AUD",
             "ATTEST_ARTIFACT",
@@ -94,3 +94,14 @@ if __name__ == "__main__":
     httpd = srv.make_httpd()
     print(f"HEKT-NOVA A2A Server listening on http://{srv.host}:{srv.port} (/.well-known/agent.json & /a2a)")
     httpd.serve_forever()
+
+
+def hekt_reason_to_jsonrpc_code(reason: str) -> tuple[int, str]:
+    r = (reason or "").upper()
+    if "REPLAY" in r or "NONCE_REUSED" in r:
+        return (-32051, "HEKT_REPLAY_NONCE_REUSED")
+    if "NONCE_STORE" in r or "UNAVAILABLE" in r:
+        return (-32054, "HEKT_NONCE_STORE_UNAVAILABLE")
+    if "UNKNOWN_KEY" in r or "REVOKED" in r or "UNTRUSTED" in r:
+        return (-32053, "HEKT_KEY_UNTRUSTED_OR_REVOKED")
+    return (-32052, "HEKT_INVALID_SIGNATURE")

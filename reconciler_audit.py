@@ -1,6 +1,18 @@
 import fcntl
 import threading
-_LEDGER_WRITE_LOCK = threading.Lock()
+_LEDGER_LOCK = threading.Lock()
+
+def _locked_append_line(path_obj, line_str: str) -> None:
+    with _LEDGER_LOCK:
+        with open(path_obj, 'a+', encoding='utf-8') as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                fh.seek(0, 2)
+                fh.write(line_str)
+                fh.flush()
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
 import urllib.parse
 import hashlib
 import json

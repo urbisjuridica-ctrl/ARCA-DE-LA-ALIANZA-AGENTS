@@ -1,0 +1,21 @@
+{
+  "bundle_version": "3.0.7",
+  "keys": {
+    "custody-k2": {
+      "alg": "Ed25519",
+      "pub_hex": "c70909d0dba884cec1d9d240bfcbb8ff6fa57c5b592f58c6dd5975f9f39a9482",
+      "status": "revoked",
+      "valid_from": "2026-12-17T00:00:00Z",
+      "revoked_at": "2026-12-20T11:08:18Z",
+      "retroactive_invalidation": false
+    },
+    "custody-k3": {
+      "alg": "Ed25519",
+      "pub_hex": "924a6a53f027230ad3235d7fde6df0529e0dbd7d97f66136855184529afebeba",
+      "status": "active",
+      "valid_from": "2026-12-20T11:10:00Z",
+      "grace_until": null,
+      "revoked_at": null
+    }
+  }
+}
