@@ -2,9 +2,9 @@
   "protocol": "HEKT-NOVA v3.0.7",
   "version": "3.0.7",
   "branch": "main",
-  "generated_at_utc": "2026-12-20T11:20:03Z",
+  "generated_at_utc": "2026-12-20T11:27:38Z",
   "hash_algorithm": "SHA-256",
-  "base_commit": "871fc8c378ba72a2957b284598e472f74af4601e",
+  "base_commit": "900bb09d46ca646a2912456a3f7a7da1cd244f29",
   "reproduce_command": "pytest -v && (cd packages/hekt-nova-ts && npm test) && python3 benchmark/a2a_pilot.py",
   "sha256": {
     "README.md": "d33637367120375f015d7beb9a24b396529aff7add323cb25e44024259184923",
@@ -18,7 +18,7 @@
     "hekt_nova/nonce_store.py": "f8f3c85bc5c5661df7352c362bd8ebf27ceb7a42eb2a41041d56532fbac576dd",
     "hekt_nova/agent_runtime.py": "fa820453093db5a8c55dfa614c3e56a09d6370ce212187b3531eff638311a91f",
     "hekt_nova/a2a_bridge.py": "b72a39fb5c9ac298c11ff10d8114f7a2f9ceeb414ddbfedc9aea8a9405051429",
-    "hekt_nova/a2a_server.py": "22c83f9083176ae2151c439564762d8331a8cb3dac3d03bf185cd6c6c7a77243",
+    "hekt_nova/a2a_server.py": "e94910a6f4c1d2aad8b3bf33b25c09bf8a2c30ea0380c90d74cc5a99c7e0e6c2",
     "hekt_nova/integrations.py": "3d9537431c301dd18d8f83b82ccf4c54948bfc1bff70fa64b631c926fe0586ca",
     "hekt_nova/jws_adapter.py": "a71036c6ab368b9c504889cf7d5dd1ce52c760f802a6b770eeb2ceb2e6b5d6c0",
     "hekt_nova/pqc_hybrid.py": "fa328aadc852402006a37698c9cb7eec5f9ea54f6fe6b7474edac9dae53e4249",
@@ -31,8 +31,12 @@
     "tests/test_hekt_nova.py": "274d844779227c40fbf02da8fdc072432371aafa1be73b465027e811a6c8d750",
     "benchmark/a2a_pilot.py": "425b8b272fd47ad6d0e16cdb0812ea126611fa49992ce9e922535cf76f12631e",
     "benchmark/a2a_pilot_results.json": "fb0c123be0c4825c0d5c2d29f80d7a91454ea3329ad80986254604a21e46bc26",
-    ".github/workflows/ci.yml": "cf9d0fca5193a6fbc04e8b0063e1ba9c1989481c8d3fbb819676f4861b9660c1",
-    ".github/workflows/publish.yml": "01d00696e8dd07e18092e6746d4d5cf53674888de5df625a78d29f158047108c"
+    ".github/workflows/ci.yml": "3c1f4811c51240e4f969dd297cfc43c05ece7abe111ae18b19d98c8cc98a45be",
+    ".github/workflows/publish.yml": "01d00696e8dd07e18092e6746d4d5cf53674888de5df625a78d29f158047108c",
+    "trust_bundle.json": "969c1f57e3539631b3291327dda86e43302a9bdcbfbd17c28f5946317387515d",
+    "tests/test_hardening_v307.py": "8470f366429384a2d57a89df70c6e97fa0bf83202f02699ed807a5d6908d69b7",
+    "hekt_nova/sidecar_proxy.py": "93a1d8a6eaa2d8a5a391a5a710e7a8190f8d45543e74da49d2cf9cc2ca8cb714",
+    "hekt_nova/reconciler_audit.py": "a4f06d719870a3d6cfa2dc1e0e0eba119916a6c1a8c1f607d7ef272eedbb9eff"
   },
   "protocol_version": "3.0.7"
 }

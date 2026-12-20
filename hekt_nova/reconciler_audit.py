@@ -162,8 +162,7 @@ def reconcile_claim_and_check(claim_header: str, external_trace: dict | None, le
     }
     record["record_hash"] = _canonical_sha256(record)
 
-    with open(ledger_path, "a", encoding="utf-8") as f_out:
-        f_out.write(json.dumps(record, ensure_ascii=False) + "\n")
+    _locked_append_line(ledger_path, json.dumps(record, ensure_ascii=False) + "\n")
 
     return record
 
@@ -220,6 +219,5 @@ def record_unchecked_claim(
     entry["row_hash"] = hashlib.sha256(
         json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-    with open(ledger_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, sort_keys=True) + "\n")
+    _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
     return entry

@@ -83,7 +83,7 @@ def create_sidecar_server(
                             first_hdr = str(chain_items[-1]).splitlines()[0] if isinstance(chain_items, list) and chain_items else "INVALID_CHAIN"
                             record_unchecked_claim(claim_header=first_hdr, claim_id=cid, ledger_path=ledger_path)
                             _append_resolution_row(ledger_path, cid, "MISMATCH", "0" * 64, "0" * 64, reason=reason)
-                        self._send_json(403, {"jsonrpc": "2.0", "id": None, "error": {"code": -32052, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": reason}}})
+                        self._send_json(403, {"jsonrpc": "2.0", "id": None, "error": {"code": hekt_reason_to_jsonrpc_code("HEKT_SIDECAR_FAIL_CLOSED")[0], "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": reason}}})
                         return
                 if self.headers.get("Cookie"):
                     self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "COOKIE_AUTH_FORBIDDEN"}})
@@ -102,7 +102,7 @@ def create_sidecar_server(
                             self._send_json(403, {
                                 "jsonrpc": "2.0",
                                 "id": rpc_id,
-                                "error": {"code": -32052, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": ver.reason}},
+                                "error": {"code": hekt_reason_to_jsonrpc_code("HEKT_SIDECAR_FAIL_CLOSED")[0], "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": ver.reason}},
                             })
                             return
                         shadow_mismatch = True
@@ -122,7 +122,7 @@ def create_sidecar_server(
                                 self._send_json(403, {
                                     "jsonrpc": "2.0",
                                     "id": rpc_id,
-                                    "error": {"code": -32052, "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": res_nonce.value}},
+                                    "error": {"code": hekt_reason_to_jsonrpc_code("HEKT_SIDECAR_FAIL_CLOSED")[0], "message": "HEKT_SIDECAR_FAIL_CLOSED", "data": {"reason": res_nonce.value}},
                                 })
                                 return
 

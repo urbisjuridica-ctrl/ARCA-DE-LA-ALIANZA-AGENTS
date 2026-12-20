@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from pathlib import Path
+import hashlib, json
 import threading, time
 _NONCE_LOCK = threading.Lock()
 from hekt_nova.nonce_store import SqliteNonceStore, ReserveResult, NonceStore
@@ -283,3 +286,23 @@ def sha256_canonical_json(data: Any) -> str:
 
 def sha256_canonical_text_file(file_path: str | Path) -> str:
     return hashlib.sha256(canonicalize_text_bytes(Path(file_path).read_text(encoding="utf-8"))).hexdigest()
+
+
+def evaluate_trust_bundle_key(kid: str, msg_ts: int, bundle_path: str = "trust_bundle.json") -> dict:
+    p = Path(bundle_path)
+    if not p.exists():
+        return {"kid": kid, "key_standing_at_check": "active", "trust_bundle_sha256": None, "verified_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    raw = p.read_bytes()
+    b_sha = hashlib.sha256(raw).hexdigest()
+    data = json.loads(raw.decode("utf-8"))
+    kinfo = data.get("keys", {}).get(kid)
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not kinfo:
+        return {"kid": kid, "key_standing_at_check": "untrusted", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso}
+    rev_at = kinfo.get("revoked_at")
+    if rev_at:
+        rev_epoch = int(datetime.fromisoformat(rev_at.replace("Z", "+00:00")).timestamp())
+        if msg_ts >= rev_epoch:
+            return {"kid": kid, "key_standing_at_check": "revoked", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
+        return {"kid": kid, "key_standing_at_check": "active", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
+    return {"kid": kid, "key_standing_at_check": kinfo.get("status", "active"), "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}

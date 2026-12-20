@@ -32,13 +32,13 @@ class HektA2AServer:
             if tid not in self.tasks:
                 return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32002, "message": "Task not found"}}
             return {"jsonrpc": "2.0", "id": req_id, "result": self.tasks[tid]}
-        if method != "tasks/send":
+        if method not in ("tasks/send", "SendMessage"):
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Method not found"}}
         task_id = str(params.get("id", "unknown-task"))
         msg = params.get("message") or {}
         res = verify_a2a_message(msg, trusted_keys=self.trusted_keys, expected_audience=self.expected_audience)
         if res.status != "VALID":
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32052, "message": f"HEKT_REJECTED:{res.reason}"}}
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": hekt_reason_to_jsonrpc_code(res.reason)[0], "message": f"{hekt_reason_to_jsonrpc_code(res.reason)[1]}:{res.reason}"}}
         attest = self.emitter.emit_verified(
             "AUD",
             "ATTEST_ARTIFACT",
