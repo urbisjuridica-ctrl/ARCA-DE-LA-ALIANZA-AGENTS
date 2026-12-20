@@ -261,6 +261,10 @@ def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authen
                             res = VerificationResult(status='REJECTED', reason='NONCE_STORE_UNAVAILABLE', domains=parsed.domains, action=parsed.action)
     first_ln = message.replace("\r\n", "\n").split("\n")[0] if message else ""
     res.row_hash = _append_witness_row(res, first_ln)
+    if '_tb_chk' in locals() and _tb_chk:
+        res.key_standing_at_check = _tb_chk.get('key_standing_at_check')
+        res.trust_bundle_sha256 = _tb_chk.get('trust_bundle_sha256')
+        res.verified_at_utc = _tb_chk.get('verified_at_utc')
     return res
 
 def verify_external_execution(hekt_claim_header: str, target_filepath: str, observed_action: str, expected_sha256: Optional[str] = None, active_head_rev: Optional[str] = None) -> dict:

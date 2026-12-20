@@ -29,9 +29,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com"
-Repository = "https://github.com"
-Issues = "https://github.com/issues"
+Homepage = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS"
+Repository = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS"
+Issues = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/issues"
 
 [project.scripts]
 hekt-verify = "hekt_nova.cli:main"

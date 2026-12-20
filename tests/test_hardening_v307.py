@@ -43,3 +43,40 @@ def test_locked_append_line_multithreaded(tmp_path):
     for t in threads: t.join()
     lines = f.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 12
+
+
+def test_grace_window_and_sendmessage_e2e(tmp_path):
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+    from hekt_nova.a2a_bridge import wrap_hekt_a2a_part
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    tb = json.loads(Path("trust_bundle.json").read_text(encoding="utf-8"))
+    tb["keys"]["grace-k1"] = {"alg": "Ed25519", "pub_hex": "00" * 32, "status": "active", "grace_until": "2027-01-01T00:00:00Z"}
+    tmp_tb = tmp_path / "tb.json"
+    tmp_tb.write_text(json.dumps(tb), encoding="utf-8")
+    g_res = evaluate_trust_bundle_key("grace-k1", 1797765000, bundle_path=str(tmp_tb))
+    assert g_res["key_standing_at_check"] == "grace"
+
+    class Up(BaseHTTPRequestHandler):
+        def log_message(self, *a): return
+        def do_POST(self):
+            raw = b'{"jsonrpc":"2.0","id":9,"result":{"ok":true}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    up = ThreadingHTTPServer(("127.0.0.1", 0), Up)
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+    em = SignedAgentEmitter("sm_agent", key_id="sm-k1", audience="sm-aud")
+    signed = em.emit_verified("AUD", "VERIFY_TRACE", {}, body="SendMessage test")["message"]
+    px = create_sidecar_server("127.0.0.1", 0, f"http://127.0.0.1:{up.server_address[1]}", em.trusted_keys, expected_audience="sm-aud", ledger_path=str(tmp_path / "sm.jsonl"))
+    threading.Thread(target=px.serve_forever, daemon=True).start()
+    rpc = {"jsonrpc": "2.0", "id": 9, "method": "SendMessage", "params": {"message": wrap_hekt_a2a_part(signed)}}
+    req = urllib.request.Request(f"http://127.0.0.1:{px.server_address[1]}/a2a", data=json.dumps(rpc).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.status == 200

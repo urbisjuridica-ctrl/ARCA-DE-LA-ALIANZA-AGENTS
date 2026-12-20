@@ -2,7 +2,7 @@
   "protocol": "HEKT-NOVA v3.0.7",
   "version": "3.0.7",
   "branch": "main",
-  "generated_at_utc": "2026-12-20T11:42:30Z",
+  "generated_at_utc": "2026-12-20T11:52:48Z",
   "hash_algorithm": "SHA-256",
   "base_commit": "900bb09d46ca646a2912456a3f7a7da1cd244f29",
   "reproduce_command": "pytest -v && (cd packages/hekt-nova-ts && npm test) && python3 benchmark/a2a_pilot.py",
@@ -34,7 +34,7 @@
     ".github/workflows/ci.yml": "3c1f4811c51240e4f969dd297cfc43c05ece7abe111ae18b19d98c8cc98a45be",
     ".github/workflows/publish.yml": "01d00696e8dd07e18092e6746d4d5cf53674888de5df625a78d29f158047108c",
     "trust_bundle.json": "969c1f57e3539631b3291327dda86e43302a9bdcbfbd17c28f5946317387515d",
-    "tests/test_hardening_v307.py": "0f71158cfcbad93a85f97ea9509a0ceaa833ae698070aa2e7f08a31bbcf8aef1",
+    "tests/test_hardening_v307.py": "b42533daa56a5580c0795df75be13575e12686ec48f048e7c3b7ef561957d770",
     "hekt_nova/sidecar_proxy.py": "028af051cdf0b024b2a5fd09877c8ae0b47050a0a89e867af1cf059077185801",
     "hekt_nova/reconciler_audit.py": "2889c64c0cff25b68434d0fbedce33a8616f5182a17f0155d25942c0c6c181b6"
   },
