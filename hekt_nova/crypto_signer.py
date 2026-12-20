@@ -1,3 +1,4 @@
+ED25519_L = 2**252 + 27742317777372353535851937790883648493
 import hashlib, hmac, os
 from typing import Tuple
 

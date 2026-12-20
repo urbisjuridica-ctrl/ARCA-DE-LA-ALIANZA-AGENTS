@@ -46,3 +46,6 @@ witness_ledger.jsonl
 *.sqlite3*
 dist/
 *.egg-info/
+
+custody/
+witness_vision.jsonl

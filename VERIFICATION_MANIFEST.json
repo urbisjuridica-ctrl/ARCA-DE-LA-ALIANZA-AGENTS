@@ -33,5 +33,6 @@
     "benchmark/a2a_pilot_results.json": "fb0c123be0c4825c0d5c2d29f80d7a91454ea3329ad80986254604a21e46bc26",
     ".github/workflows/ci.yml": "b6095d6837fa4729605b4b9176b8f3d4203610c196296faebe856c14dbfc4c7c",
     ".github/workflows/publish.yml": "009d35923991b0131ff2af1a2a98faa3f0381d8af5fde88a7e945fb553474332"
-  }
+  },
+  "protocol_version": "3.0.7"
 }

@@ -34,7 +34,7 @@ Repository = "https://github.com"
 Issues = "https://github.com/issues"
 
 [project.scripts]
-hekt-verify = "hekt_external_verifier:main"
+hekt-verify = "hekt_nova.cli:main"
 hekt-a2a-server = "hekt_nova.a2a_server:main"
 
 [tool.setuptools]

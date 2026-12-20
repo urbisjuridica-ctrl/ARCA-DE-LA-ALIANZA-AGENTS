@@ -159,7 +159,7 @@ import { withHektNova } from "@arca-agents/hekt-nova";
 
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
 - **Criptografía `Ed25519` + Validación de Subgrupo:** Rechaza firmas maleadas (`S+L`) y puntos de torsión (`A == Identity`), con modo *fail-closed* por defecto en `AUD`/`ETH`/`ERR`.
-- **Fuzzing Diferencial y Vectores Oficiales:** Validado sobre **600.000 mensajes mutados** (`hekt_diff_fuzzer.py`) y **139 vectores oficiales** (`tests/hekt_conformance_vectors.json`) en CI.
+- **Fuzzing Diferencial y Vectores Oficiales:** Validado sobre **600.000 mensajes mutados** (`hekt_diff_fuzzer.py`) y **143 vectores oficiales** (`tests/hekt_conformance_vectors.json`) en CI.
 - **Runtime Firmado (`hekt_nova.agent_runtime.SignedAgentEmitter`):** Conectado a `agente_evangelista.py` y `enjambre_aletheia.py`.
 
 
