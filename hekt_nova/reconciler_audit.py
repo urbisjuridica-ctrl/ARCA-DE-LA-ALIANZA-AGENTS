@@ -233,9 +233,7 @@ def record_unchecked_claim(
         "check_sha256": None,
         "prev_hash": prev_hash,
     }
-    entry["record_hash"] = hashlib.sha256(
-        json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    entry["record_hash"] = _canonical_sha256(entry)
     entry["row_hash"] = entry["record_hash"]
     entry = _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
     return entry

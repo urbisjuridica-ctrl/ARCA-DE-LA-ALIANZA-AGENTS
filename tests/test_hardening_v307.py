@@ -112,7 +112,9 @@ def test_real_ledger_producers_concurrent_chain_continuity(tmp_path):
     for t in threads: t.join()
     rows = [json.loads(ln) for ln in Path(lf).read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert len(rows) == 12
-    disk_hashes = {r["record_hash"] for r in rows}
-    assert {r["record_hash"] for r in returned} == disk_hashes
+    by_hash = {r["record_hash"]: r for r in rows}
+    assert len(by_hash) == 12
+    for ret in returned:
+        assert ret == by_hash[ret["record_hash"]]
     for idx in range(1, len(rows)):
         assert rows[idx]["prev_hash"] == rows[idx - 1]["record_hash"]
