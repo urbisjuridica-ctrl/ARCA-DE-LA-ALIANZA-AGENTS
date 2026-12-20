@@ -56,9 +56,7 @@ def _append_resolution_row(
     }
     if reason:
         row["reason"] = reason
-    row["row_hash"] = hashlib.sha256(
-        json.dumps(row, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    row["row_hash"] = _canonical_sha256(row)
     row["record_hash"] = row["row_hash"]
     row = _locked_append_line(ledger_path, json.dumps(row, sort_keys=True) + "\n")
     return row
