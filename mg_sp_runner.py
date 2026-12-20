@@ -185,7 +185,7 @@ if __name__ == "__main__":
     parser.add_argument("graphs", nargs="*", help="Paths to UTF-8 CSV graphs")
     parser.add_argument("--operator-approved", action="store_true", help="Explicit operator approval")
     parser.add_argument("--self-test", action="store_true", help="Run synthetic 64-node offline self-test")
-    parser.add_argument("--key", default="custody/f-iat-001/operator_k2.json", help="Operator Ed25519 key JSON")
+    parser.add_argument("--key", default="custody/f-iat-001/operator_k3.json", help="Operator Ed25519 key JSON")
     args = parser.parse_args()
 
     if args.self_test:
