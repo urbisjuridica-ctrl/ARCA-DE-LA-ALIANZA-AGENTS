@@ -199,7 +199,7 @@ def _append_witness_row(res: VerificationResult, header_line: str) -> str:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec["row_hash"]
 
-def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authenticated_agent: Optional[str] = None, active_head_rev: Optional[str] = None, trusted_keys: Optional[Dict[str, str]] = None, expected_audience: Optional[str] = None, seen_nonces: Optional[Set[str]] = None, nonce_store: Optional[NonceStore] = None, now_ts: Optional[int] = None, max_clock_skew: int = 300) -> VerificationResult:
+def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authenticated_agent: Optional[str] = None, active_head_rev: Optional[str] = None, trusted_keys: Optional[Dict[str, str]] = None, expected_audience: Optional[str] = None, seen_nonces: Optional[Set[str]] = None, nonce_store: Optional[NonceStore] = None, now_ts: Optional[int] = None, max_clock_skew: int = 300, bundle_path: str = "trust_bundle.json") -> VerificationResult:
     parsed, parse_err = parse_hekt_header(message)
     if parse_err or parsed is None:
         res = VerificationResult(status="REJECTED", reason=parse_err or "PARSE_ERROR")
@@ -225,7 +225,7 @@ def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authen
                 res = VerificationResult(status="REJECTED", reason="SIGNATURE_REQUIRED_FOR_DOMAIN", domains=parsed.domains, action=parsed.action)
             elif "sig" in parsed.fields or "kid" in parsed.fields or trusted_keys is not None:
                 kid, sig = parsed.fields.get("kid"), parsed.fields.get("sig")
-                _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0"))) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
+                _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0")), bundle_path=bundle_path) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
                 _revoked_now = bool(_tb_chk and _tb_chk.get("key_standing_at_check") == "revoked")
                 if not sig:
                     res = VerificationResult(status="REJECTED", reason="MISSING_SIGNATURE", domains=parsed.domains, action=parsed.action)

@@ -209,8 +209,8 @@ Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2ap
 | Condición sobre HTTP A2A | Detección de ataques (`5/5`) | Latencia Media | Tokens Payload / Sobre A2A |
 | :--- | :---: | :---: | :---: |
 | **A (A2A Plain Text / JSON sin verificador)** | `1/5` (`20.0%`) | `0.001 ms` | `5.0` / `52.0` tok |
-| **B (A2A + HEKT-NOVA solo sintaxis)** | `1/5` (`20.0%`) | `0.145 ms` | `89.6` / `145.2` tok |
-| **C (A2A + HEKT-NOVA v3.0.7 Fail-Closed)** | **`5/5` (`100.0%`)** | **`7.76 ms`** | `89.6` / `145.2` tok |
+| **B (A2A + HEKT-NOVA solo sintaxis)** | 0/5 ( 0.0% ) | 0.145 ms | 89.6 / 145.2 tok |
+| **C (A2A + HEKT-NOVA v3.0.7 Fail-Closed)** | **5/5 ( 100.0% )** | **7.76 ms** (verify) / **101.8 ms** (HTTP+SQLite p50) | 89.6 / 145.2 tok |
 
 ### Adopción Drop-in (3 líneas): Python, TypeScript y Sidecar Zero-Code
 

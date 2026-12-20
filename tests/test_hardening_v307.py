@@ -87,9 +87,10 @@ def test_verify_message_accepts_grace_window_key(tmp_path):
     em = SignedAgentEmitter("grace_agent", key_id="grace-k1", audience="grace-aud")
     tb = json.loads(Path("trust_bundle.json").read_text(encoding="utf-8"))
     tb["keys"]["grace-k1"]["pub_hex"] = em.trusted_keys["grace-k1"]
-    Path("trust_bundle.json").write_text(json.dumps(tb, indent=2) + "\n", encoding="utf-8")
+    tmp_tb = tmp_path / "grace_tb.json"
+    tmp_tb.write_text(json.dumps(tb, indent=2) + "\n", encoding="utf-8")
     signed = em.emit_verified("AUD", "VERIFY_TRACE", {}, body="Grace test")["message"]
-    res = verify_message(signed, trusted_keys=em.trusted_keys, expected_audience="grace-aud")
+    res = verify_message(signed, trusted_keys=em.trusted_keys, expected_audience="grace-aud", bundle_path=str(tmp_tb))
     assert res.status == "VALID"
     assert res.key_standing_at_check == "grace"
     assert len(res.trust_bundle_sha256) == 64
