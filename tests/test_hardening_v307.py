@@ -80,3 +80,34 @@ def test_grace_window_and_sendmessage_e2e(tmp_path):
     req = urllib.request.Request(f"http://127.0.0.1:{px.server_address[1]}/a2a", data=json.dumps(rpc).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=5) as r:
         assert r.status == 200
+
+
+def test_verify_message_accepts_grace_window_key(tmp_path):
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    em = SignedAgentEmitter("grace_agent", key_id="grace-k1", audience="grace-aud")
+    tb = json.loads(Path("trust_bundle.json").read_text(encoding="utf-8"))
+    tb["keys"]["grace-k1"]["pub_hex"] = em.trusted_keys["grace-k1"]
+    Path("trust_bundle.json").write_text(json.dumps(tb, indent=2) + "\n", encoding="utf-8")
+    signed = em.emit_verified("AUD", "VERIFY_TRACE", {}, body="Grace test")["message"]
+    res = verify_message(signed, trusted_keys=em.trusted_keys, expected_audience="grace-aud")
+    assert res.status == "VALID"
+    assert res.key_standing_at_check == "grace"
+    assert len(res.trust_bundle_sha256) == 64
+
+def test_locked_append_chained_preserves_hash_continuity(tmp_path):
+    import hashlib
+    from hekt_nova.reconciler_audit import _locked_append_chained
+    f = tmp_path / "chained_mt.jsonl"
+    def worker(idx):
+        def build(prev_h):
+            rec = {"idx": idx, "prev_hash": prev_h}
+            rec["record_hash"] = hashlib.sha256(json.dumps(rec, sort_keys=True).encode()).hexdigest()
+            return rec
+        _locked_append_chained(f, build)
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(10)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    rows = [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(rows) == 10
+    for i in range(1, len(rows)):
+        assert rows[i]["prev_hash"] == rows[i-1]["record_hash"]
