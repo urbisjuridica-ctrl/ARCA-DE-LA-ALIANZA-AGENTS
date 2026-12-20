@@ -95,35 +95,24 @@ def test_verify_message_accepts_grace_window_key(tmp_path):
     assert res.key_standing_at_check == "grace"
     assert len(res.trust_bundle_sha256) == 64
 
-def test_locked_append_chained_preserves_hash_continuity(tmp_path):
-    import hashlib
-    from hekt_nova.reconciler_audit import _locked_append_chained
-    f = tmp_path / "chained_mt.jsonl"
-    def worker(idx):
-        def build(prev_h):
-            rec = {"idx": idx, "prev_hash": prev_h}
-            rec["record_hash"] = hashlib.sha256(json.dumps(rec, sort_keys=True).encode()).hexdigest()
-            return rec
-        _locked_append_chained(f, build)
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(10)]
-    for t in threads: t.start()
-    for t in threads: t.join()
-    rows = [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert len(rows) == 10
-    for i in range(1, len(rows)):
-        assert rows[i]["prev_hash"] == rows[i-1]["record_hash"]
-
-
 def test_real_ledger_producers_concurrent_chain_continuity(tmp_path):
     from hekt_nova.reconciler_audit import record_unchecked_claim, reconcile_claim_and_check
+    from hekt_nova.e2e_vault_pipeline import _append_resolution_row
     lf = str(tmp_path / "prod_mt.jsonl")
+    returned = []
+    rlock = threading.Lock()
     def worker(i):
-        record_unchecked_claim(f"[H::AUD] artifact=f{i}.md -> emit=VERIFY_TRACE", f"c-{i}", lf)
-        reconcile_claim_and_check(f"[H::AUD] artifact=f{i}.md -> emit=VERIFY_TRACE", {"artifact": f"f{i}.md", "action": "VERIFY_TRACE"}, lf)
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+        r1 = record_unchecked_claim(f"[H::AUD] artifact=f{i}.md -> emit=VERIFY_TRACE", f"c-{i}", lf)
+        r2 = reconcile_claim_and_check(f"[H::AUD] artifact=f{i}.md -> emit=VERIFY_TRACE", {"artifact": f"f{i}.md", "action": "VERIFY_TRACE"}, lf)
+        r3 = _append_resolution_row(lf, f"c-{i}", "MATCH", r1["claim_sha256"], "1" * 64)
+        with rlock:
+            returned.extend([r1, r2, r3])
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
     for t in threads: t.start()
     for t in threads: t.join()
     rows = [json.loads(ln) for ln in Path(lf).read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert len(rows) == 12
+    disk_hashes = {r["record_hash"] for r in rows}
+    assert {r["record_hash"] for r in returned} == disk_hashes
     for idx in range(1, len(rows)):
         assert rows[idx]["prev_hash"] == rows[idx - 1]["record_hash"]

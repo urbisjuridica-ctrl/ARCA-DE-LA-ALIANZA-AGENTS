@@ -3,27 +3,7 @@ import threading
 _LEDGER_LOCK = threading.Lock()
 
 
-def _locked_append_chained(path_obj, build_entry_fn):
-    import os
-    with _LEDGER_LOCK:
-        with open(path_obj, 'a+', encoding='utf-8') as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-            try:
-                fh.seek(0)
-                lines = [ln.strip() for ln in fh.read().splitlines() if ln.strip()]
-                prev_h = "0" * 64
-                if lines:
-                    last_obj = json.loads(lines[-1])
-                    prev_h = last_obj.get("record_hash") or last_obj.get("row_hash") or prev_h
-                entry = build_entry_fn(prev_h)
-                fh.seek(0, 2)
-                fh.write(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n")
-                fh.flush()
-                return entry
-            finally:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-
-def _locked_append_line(path_obj, line_str: str) -> None:
+def _locked_append_line(path_obj, line_str: str) -> dict:
     with _LEDGER_LOCK:
         with open(path_obj, 'a+', encoding='utf-8') as fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
@@ -38,22 +18,15 @@ def _locked_append_line(path_obj, line_str: str) -> None:
                         last_h = lo.get("record_hash") or lo.get("row_hash") or last_h
                     if obj["prev_hash"] != last_h:
                         obj["prev_hash"] = last_h
-                        if "row_hash" in obj and "verdict" in obj and obj["verdict"] in ("MATCH", "MISMATCH"):
-                            base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}
-                            h_new = hashlib.sha256(json.dumps(base, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+                        base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}
+                        h_new = _canonical_sha256(base)
+                        obj["record_hash"] = h_new
+                        if "row_hash" in obj:
                             obj["row_hash"] = h_new
-                            obj["record_hash"] = h_new
-                        elif "verdict" in obj and obj["verdict"] == "NOT_CHECKED":
-                            base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}
-                            h_new = hashlib.sha256(json.dumps(base, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-                            obj["record_hash"] = h_new
-                            obj["row_hash"] = h_new
-                        else:
-                            base = {k: v for k, v in obj.items() if k != "record_hash"}
-                            obj["record_hash"] = _canonical_sha256(base)
                 fh.seek(0, 2)
                 fh.write(json.dumps(obj, sort_keys=True, ensure_ascii=False) + "\n")
                 fh.flush()
+                return obj
             finally:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
@@ -206,7 +179,7 @@ def reconcile_claim_and_check(claim_header: str, external_trace: dict | None, le
     }
     record["record_hash"] = _canonical_sha256(record)
 
-    _locked_append_line(ledger_path, json.dumps(record, ensure_ascii=False) + "\n")
+    record = _locked_append_line(ledger_path, json.dumps(record, ensure_ascii=False) + "\n")
 
     return record
 
@@ -264,5 +237,5 @@ def record_unchecked_claim(
         json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     entry["row_hash"] = entry["record_hash"]
-    _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
+    entry = _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
     return entry

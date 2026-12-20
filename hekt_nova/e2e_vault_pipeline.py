@@ -1,4 +1,4 @@
-from hekt_nova.reconciler_audit import _locked_append_line, _locked_append_chained
+from hekt_nova.reconciler_audit import _locked_append_line
 """
 Pipeline E2E Soberano de HEKT-NOVA v3.0.4:
 Une en un único flujo auditable:
@@ -60,7 +60,7 @@ def _append_resolution_row(
         json.dumps(row, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     row["record_hash"] = row["row_hash"]
-    _locked_append_line(ledger_path, json.dumps(row, sort_keys=True) + "\n")
+    row = _locked_append_line(ledger_path, json.dumps(row, sort_keys=True) + "\n")
     return row
 
 def seal_delegated_codex_envelope(
