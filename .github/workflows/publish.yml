@@ -1,41 +1,77 @@
-name: Publish PyPI & npm Packages
+name: Build, Verify & Publish Packages
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish_registries:
+        description: "Publish to PyPI/npm if configured (true/false)"
+        required: false
+        default: "false"
 
 permissions:
   contents: read
   id-token: write
 
 jobs:
-  publish-pypi:
+  package-pypi:
+    name: Build & Verify Python Distribution
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build sdist & wheel
+      - name: Build & check sdist + wheel
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip build twine
           python -m build
-      - name: Publish to PyPI via Trusted Publishing (OIDC + Provenance)
+          twine check dist/*
+          sha256sum dist/* > dist/SHA256SUMS-python.txt
+      - name: Upload Python build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hekt-nova-python-dist
+          path: dist/*
+      - name: Publish to PyPI via Trusted Publishing (if enabled)
+        if: vars.ENABLE_PYPI_OIDC == 'true' || inputs.publish_registries == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
 
-  publish-npm:
+  package-npm:
+    name: Build & Verify npm Package
     runs-on: ubuntu-latest
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
-      - name: Run TS tests & Publish @arca-agents/hekt-nova to npm
+      - name: Test & pack @arca-agents/hekt-nova
         working-directory: packages/hekt-nova-ts
         run: |
           npm test
-          npm publish --provenance --access public || echo "Versión ya publicada en npm"
+          npm pack
+          sha256sum *.tgz > SHA256SUMS-npm.txt
+      - name: Upload npm tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hekt-nova-npm-dist
+          path: |
+            packages/hekt-nova-ts/*.tgz
+            packages/hekt-nova-ts/SHA256SUMS-npm.txt
+      - name: Publish to npm (if NPM_TOKEN is configured and version is new)
+        if: secrets.NPM_TOKEN != ''
+        working-directory: packages/hekt-nova-ts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VER=$(node -p "require('./package.json').version")
+          if npm view "${PKG_NAME}@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "${PKG_NAME}@${PKG_VER} is already published on npm; skipping."
+          else
+            npm publish --provenance --access public
+          fi

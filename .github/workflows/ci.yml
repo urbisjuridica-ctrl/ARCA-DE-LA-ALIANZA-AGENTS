@@ -15,7 +15,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run TypeScript/Node.js 139 Conformance Vectors
+      - name: Run TypeScript/Node.js Conformance Vectors
         run: cd packages/hekt-nova-ts && npm test
 
   rust-wasm:
