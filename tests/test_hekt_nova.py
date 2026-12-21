@@ -685,18 +685,18 @@ def test_v305_retrospective_immutability_and_a2a_retries(tmp_path):
     r1 = _append_resolution_row(str(ledger), cid, "MATCH", "a" * 64, "b" * 64)
     assert ledger_row_to_aer1_receipt(r1)["verification_status"] == "verified"
 
-    # 3. Intento posterior contradictorio sobre el mismo claim_id -> CONFLICT ('anomaly'), sin alterar r1
+    # 3. Intento posterior contradictorio sobre el mismo claim_id -> CONFLICT ('verification failed'), sin alterar r1
     r2 = _append_resolution_row(str(ledger), cid, "MISMATCH", "a" * 64, "c" * 64)
     rec2 = ledger_row_to_aer1_receipt(r2)
     assert r2["verdict"] == "CONFLICT"
-    assert rec2["verification_status"] == "anomaly"
+    assert rec2["verification_status"] == "verification failed"
     assert rec2["reason"] == "DUPLICATE_OR_CONFLICTING_RESOLUTION"
 
     # Verificar que la resolución original en el ledger sigue intacta ('verified')
     rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 3
     assert ledger_row_to_aer1_receipt(rows[1])["verification_status"] == "verified"
-    assert ledger_row_to_aer1_receipt(rows[2])["verification_status"] == "anomaly"
+    assert ledger_row_to_aer1_receipt(rows[2])["verification_status"] == "verification failed"
     assert rows[2]["prev_hash"] == rows[1]["row_hash"]
 
     # 4. Reintento A2A como nueva ocurrencia vinculada (retry_of_claim_id)

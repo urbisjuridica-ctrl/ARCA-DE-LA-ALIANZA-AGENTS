@@ -128,3 +128,18 @@ def test_default_nonce_store_prefers_redis_when_configured(monkeypatch, tmp_path
     monkeypatch.setenv("HEKT_REDIS_URL", "redis://localhost:6379/0")
     s_dist = get_default_nonce_store(db_path=str(tmp_path / "unused.sqlite3"))
     assert isinstance(s_dist, RedisNonceStore)
+
+def test_aer1_draft26_table1_receipt_and_section6_outcomes():
+    import base64, hashlib, json
+    from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
+    payload = b'{"ok":true}'
+    rec = to_aer1_draft26_receipt(payload, conflict_diagnostic="FORK_MISMATCH")
+    expected_keys = {
+        "id", "receipt_schema_version", "created_at", "tool",
+        "provenance_class", "canonical_bytes", "output_hash",
+        "verification_status", "metadata_hash", "diagnostic"
+    }
+    assert set(rec.keys()) == expected_keys
+    assert rec["verification_status"] == "not checked"
+    assert base64.b64decode(rec["canonical_bytes"]) == payload
+    assert rec["output_hash"] == f"sha256:{hashlib.sha256(payload).hexdigest()}"

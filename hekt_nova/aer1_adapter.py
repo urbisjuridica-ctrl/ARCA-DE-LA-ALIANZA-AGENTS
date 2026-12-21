@@ -11,8 +11,8 @@ HEKT_TO_AER1_STATUS = {
     "MATCH": "verified",
     "MISMATCH": "failed",
     "REJECTED": "rejected",
-    "CONFLICT": "anomaly",
-    "LEDGER_ANOMALY": "anomaly",
+    "CONFLICT": "verification failed",
+    "LEDGER_ANOMALY": "verification failed",
 }
 
 AER1_TO_HEKT_VERDICT = {
@@ -38,6 +38,47 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
     }
     if row.get("retry_of_claim_id"):
         receipt["retry_of_claim_id"] = row["retry_of_claim_id"]
-    if aer1_status in ("not checked", "anomaly"):
+    if aer1_status == "not checked" or verdict in ("CONFLICT", "LEDGER_ANOMALY"):
         receipt["reason"] = row.get("reason", "MISSING_EXTERNAL_TRACE" if aer1_status == "not checked" else "DUPLICATE_OR_CONFLICTING_RESOLUTION")
     return receipt
+
+def to_aer1_draft26_receipt(
+    raw_output_bytes: bytes,
+    tool_name: str = "hekt_nova_verifier",
+    tool_version: str = "3.0.7",
+    tool_scope: str = "deterministic-audit",
+    provenance_class: str = "LOGGED BY AGENT",
+    verification_status: str = "not checked",
+    conflict_diagnostic: str | None = None,
+) -> dict:
+    import base64, hashlib, json, uuid
+    from datetime import datetime, timezone
+
+    rid = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    b64 = base64.b64encode(raw_output_bytes).decode("ascii")
+    out_hash = f"sha256:{hashlib.sha256(raw_output_bytes).hexdigest()}"
+    tool_obj = {"name": tool_name, "scope": tool_scope, "version": tool_version}
+    meta_block = {
+        "created_at": created_at,
+        "id": rid,
+        "output_hash": out_hash,
+        "provenance_class": provenance_class,
+        "receipt_schema_version": "0.4",
+        "tool": tool_obj,
+    }
+    meta_hash = f"sha256:{hashlib.sha256(json.dumps(meta_block, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()}"
+    rec = {
+        "id": rid,
+        "receipt_schema_version": "0.4",
+        "created_at": created_at,
+        "tool": tool_obj,
+        "provenance_class": provenance_class,
+        "canonical_bytes": b64,
+        "output_hash": out_hash,
+        "verification_status": verification_status,
+        "metadata_hash": meta_hash,
+    }
+    if conflict_diagnostic:
+        rec["diagnostic"] = conflict_diagnostic
+    return rec
