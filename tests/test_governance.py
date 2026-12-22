@@ -1,0 +1,82 @@
+import base64, hashlib, json
+from hekt_nova.governance import POLICY_REVISION, evaluate_governance, evaluate_governance_with_receipt
+
+def _workers():
+    return [
+        {"worker_id": "w-ops", "role": "Operations", "primary_responsibilities": ["sla_monitoring", "incident_routing"], "utilization_pct": 118, "delegated_permissions": ["READ_INCIDENT_QUEUE"], "human_approval_required": False},
+        {"worker_id": "w-hr", "role": "People", "primary_responsibilities": ["sla_monitoring", "role_change"], "utilization_pct": 75, "delegated_permissions": ["DRAFT_ROLE_CHANGE", "EXECUTE_ROLE_CHANGE"], "human_approval_required": True},
+        {"worker_id": "w-aud", "role": "Audit", "primary_responsibilities": ["audit", "incident_routing"], "utilization_pct": 34, "delegated_permissions": ["ROUTE_INCIDENT"], "human_approval_required": False},
+    ]
+
+def test_audit_separation_and_whole_excess():
+    r_aud = evaluate_governance({"id": "g1", "action": "transfer", "actor": "w-aud", "workers": _workers()})
+    assert r_aud["execution_authorization"] == "blocked"
+    assert "INDEPENDENT_REVIEW_CONFLICT" in r_aud["blockers"]
+
+    w_fit = _workers() + [{"worker_id": "w-rel", "role": "Relief", "primary_responsibilities": ["incident_routing"], "utilization_pct": 82, "delegated_permissions": ["ROUTE_INCIDENT"]}]
+    r_fit = evaluate_governance({"id": "g2", "action": "transfer", "actor": "w-rel", "workers": w_fit})
+    assert r_fit["execution_authorization"] == "permitted_in_model"
+
+def test_accountability_and_human_approval():
+    r_sla = evaluate_governance({"id": "g3", "action": "sla_monitoring", "actor": "w-ops", "owners": ["vp-ops", "hr"], "workers": _workers()})
+    assert r_sla["execution_authorization"] == "blocked"
+    assert r_sla["legacy_decision"] == "escalate"
+    assert r_sla["resolution_pathways"][0]["target"] is None
+
+    r_exec = evaluate_governance({"id": "g4", "action": "execute", "actor": "w-hr", "workers": _workers()})
+    assert r_exec["execution_authorization"] == "blocked"
+    assert "APPROVAL_MISSING" in r_exec["blockers"]
+
+def test_receipt_includes_inputs():
+    out = evaluate_governance_with_receipt({"id": "g5", "action": "draft", "actor": "w-hr", "workers": _workers()})
+    rec = out["aer1_receipt"]
+    raw = base64.b64decode(rec["canonical_bytes"], validate=True)
+    assert f"sha256:{hashlib.sha256(raw).hexdigest()}" == rec["output_hash"]
+    assert json.loads(raw)["policy_revision"] == POLICY_REVISION
+
+from hekt_nova.governance import DISPATCH_REVOKED_ERROR_CODE, verify_dispatch_boundary
+
+def test_dispatch_boundary_revocation_and_revision_drift():
+    scenario = {"id": "g6", "action": "execute", "actor": "w-hr", "approval": "simulated_valid", "workers": _workers()}
+
+    ok = verify_dispatch_boundary(scenario, enqueued_grant_revision=3, current_grant_revision=3, grant_id="gr-101", kid="custody-k3")
+    assert ok["execution_authorization"] == "permitted_in_model"
+    assert ok["dispatch_check"]["error_code"] == 0
+
+    rev_grant = verify_dispatch_boundary(scenario, enqueued_grant_revision=3, current_grant_revision=4, grant_id="gr-101", revoked_grant_ids=["gr-101"], kid="custody-k3")
+    assert rev_grant["execution_authorization"] == "blocked"
+    assert "HEKT_GRANT_REVOKED_AT_DISPATCH" in rev_grant["blockers"]
+    assert rev_grant["dispatch_check"]["error_code"] == DISPATCH_REVOKED_ERROR_CODE
+
+    rev_kid = verify_dispatch_boundary(scenario, enqueued_grant_revision=3, current_grant_revision=4, grant_id="gr-102", kid="custody-k2", revoked_kids=["custody-k2"])
+    assert rev_kid["execution_authorization"] == "blocked"
+    assert "HEKT_GRANT_REVOKED_AT_DISPATCH" in rev_kid["blockers"]
+
+    drift = verify_dispatch_boundary(scenario, enqueued_grant_revision=3, current_grant_revision=4, grant_id="gr-103", kid="custody-k3")
+    assert drift["execution_authorization"] == "blocked"
+    assert "HEKT_GRANT_REVISION_DRIFT" in drift["blockers"]
+
+from hekt_nova.a2a_bridge import verify_a2a_handoff
+
+def test_a2a_handoff_correlation_and_anti_replay():
+    req = {"jsonrpc": "2.0", "id": "req-77", "method": "tasks/get", "params": {"id": "task-99"}}
+    ok_res = {
+        "jsonrpc": "2.0",
+        "id": "req-77",
+        "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}, "artifacts": [{"parts": [{"kind": "text", "text": "ARIA-ACK:abc123"}]}]},
+    }
+    nonces = set()
+    v1 = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123", nonce="n-1", seen_nonces=nonces)
+    assert v1["verified"] is True and v1["request_hash"].startswith("sha256:")
+
+    v_replay = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123", nonce="n-1", seen_nonces=nonces)
+    assert v_replay["verified"] is False and v_replay["error_code"] == -32051
+
+    bad_rpc = verify_a2a_handoff(req, {**ok_res, "id": "req-other"}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    assert bad_rpc["verified"] is False and bad_rpc["reason"] == "RPC_ID_MISMATCH"
+
+    bad_task = verify_a2a_handoff(req, {**ok_res, "result": {**ok_res["result"], "id": "task-wrong"}}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    assert bad_task["verified"] is False and bad_task["reason"] == "TASK_ID_MISMATCH"
+
+    no_marker = verify_a2a_handoff(req, {**ok_res, "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}}}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    assert no_marker["verified"] is False and no_marker["reason"] == "MISSING_EXPECTED_MARKER"

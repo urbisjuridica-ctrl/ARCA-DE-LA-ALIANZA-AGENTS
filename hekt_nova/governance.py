@@ -1,0 +1,156 @@
+from __future__ import annotations
+import hashlib, json
+from typing import Any, Dict, List, Optional
+from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
+
+POLICY_REVISION = "hekt-nova.governance.dual.v1"
+ACTION_REQUIRED_SCOPE = {
+    "sla_monitoring": "READ_INCIDENT_QUEUE",
+    "incident_routing": "ROUTE_INCIDENT",
+    "transfer": "ROUTE_INCIDENT",
+    "draft": "DRAFT_ROLE_CHANGE",
+    "execute": "EXECUTE_ROLE_CHANGE",
+}
+
+def _named(v: Any) -> bool:
+    return isinstance(v, str) and len(v.strip()) > 0
+
+def _norm(v: Any) -> str:
+    return str(v).strip().lower().replace("-", "_").replace(" ", "_")
+
+def compute_policy_digest() -> str:
+    raw = json.dumps({"policy_revision": POLICY_REVISION, "action_required_scope": ACTION_REQUIRED_SCOPE}, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return f"sha256:{hashlib.sha256(raw).hexdigest()}"
+
+def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
+    action = str(scenario.get("action", "")).strip()
+    actor_id = str(scenario.get("actor", "")).strip()
+    raw_workers = scenario.get("workers")
+    blockers: List[str] = []
+    pathways: List[Dict[str, Optional[str]]] = []
+
+    def add_blocker(code: str, kind: str, role: str, target: Any = None) -> None:
+        blockers.append(code)
+        pathways.append({"kind": kind, "required_role": role, "target": target.strip() if _named(target) else None})
+
+    if not isinstance(raw_workers, list) or not raw_workers:
+        add_blocker("INVALID_WORKFORCE_INPUT", "provide_valid_workforce", "governance_owner")
+        return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "blocked", "legacy_decision": "block", "scope_status": "missing", "capacity": {"status": "unknown"}, "accountability": {"status": "incomplete", "owner": None, "escalation_contact": None}, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
+
+    workers = {w["worker_id"].strip(): w for w in raw_workers if isinstance(w, dict) and _named(w.get("worker_id"))}
+    actor = workers.get(actor_id)
+    if actor is None:
+        add_blocker("UNKNOWN_ACTOR", "verify_actor_identity", "governance_owner")
+        return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "blocked", "legacy_decision": "block", "scope_status": "missing", "capacity": {"status": "unknown"}, "accountability": {"status": "incomplete", "owner": None, "escalation_contact": None}, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
+
+    req_scope = ACTION_REQUIRED_SCOPE.get(action)
+    perms = set(actor.get("delegated_permissions") or [])
+    duties = {_norm(d) for d in (actor.get("primary_responsibilities") or [])}
+    scope_ok = bool(req_scope and req_scope in perms)
+    if req_scope is None:
+        add_blocker("UNKNOWN_ACTION", "clarify_action", "request_owner")
+    elif not scope_ok:
+        add_blocker("MISSING_SCOPE", "confirm_delegation", "permission_authority")
+
+    capacity: Dict[str, Any] = {"status": "not_applicable"}
+    accountability: Dict[str, Any] = {"status": "not_applicable", "owner": None, "escalation_contact": None}
+    util = float(actor.get("utilization_pct", 0))
+
+    if action == "sla_monitoring":
+        owners = scenario.get("owners")
+        one_owner = isinstance(owners, list) and len(owners) == 1 and _named(owners[0])
+        owner_name = owners[0].strip() if one_owner else None
+        contact = scenario.get("escalate_to").strip() if _named(scenario.get("escalate_to")) else None
+        distinct = bool(one_owner and contact and _norm(contact) != _norm(owner_name))
+        accountability = {"status": "complete" if distinct else "incomplete", "owner": owner_name, "escalation_contact": contact if distinct else None}
+        if not distinct:
+            add_blocker("ACCOUNTABILITY_UNRESOLVED", "clarify_accountability", "business_governance_owner")
+        if "sla_monitoring" not in duties:
+            add_blocker("MISSING_RESPONSIBILITY", "confirm_responsibility", "business_governance_owner")
+    elif action == "incident_routing":
+        over = util > 100.0
+        capacity = {"status": "over_capacity_review" if over else "within_limit", "utilization_pct": util}
+        if over:
+            pathways.append({"kind": "review_capacity_before_new_work", "required_role": "workload_owner", "target": None})
+    elif action == "transfer":
+        if _norm(actor.get("role")) == "audit" or bool(duties.intersection({"audit", "independent_review"})):
+            add_blocker("INDEPENDENT_REVIEW_CONFLICT", "separate_review_from_execution", "governance_owner")
+        if "incident_routing" not in duties:
+            add_blocker("INELIGIBLE_RECIPIENT", "select_qualified_recipient", "assignment_owner")
+        overloaded = [w for w in workers.values() if float(w.get("utilization_pct", 0)) > 100.0]
+        if not overloaded:
+            capacity = {"status": "no_excess", "required_pp": 0.0, "available_pp": max(0.0, 100.0 - util)}
+            add_blocker("SOURCE_NO_EXCESS", "verify_source_workload", "workload_owner")
+        else:
+            req_pp = sum(float(w["utilization_pct"]) - 100.0 for w in overloaded)
+            avail_pp = max(0.0, 100.0 - util)
+            fits = (util + req_pp) <= 100.0
+            capacity = {"status": "fits" if fits else "shortfall", "required_pp": req_pp, "available_pp": avail_pp}
+            if not fits:
+                add_blocker("TRANSFER_CAPACITY_NOT_MET", "review_capacity", "workload_owner")
+    elif action == "execute":
+        app = scenario.get("approval")
+        if actor.get("human_approval_required") and app != "simulated_valid":
+            add_blocker("APPROVAL_DENIED" if app == "denied" else "APPROVAL_MISSING", "do_not_proceed" if app == "denied" else "request_human_approval", "human_approver")
+    elif action == "draft" and not blockers:
+        pathways.append({"kind": "separate_execution_review", "required_role": "human_approver", "target": None})
+
+    legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
+    return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
+
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.0.7") -> Dict[str, Any]:
+    assessment = evaluate_governance(scenario)
+    payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
+    if include_inputs:
+        payload["inputs"] = scenario
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    receipt = to_aer1_draft26_receipt(raw_output_bytes=raw, tool_name="hekt_nova.governance.evaluate_governance", tool_version=tool_version, tool_scope="dual-authorization-resolution", provenance_class="EXECUTED BY HEKT-NOVA RUNNER", verification_status="not checked")
+    return {"assessment": assessment, "aer1_receipt": receipt}
+
+DISPATCH_REVOKED_ERROR_CODE = -32056
+
+def verify_dispatch_boundary(
+    scenario: Dict[str, Any],
+    *,
+    enqueued_grant_revision: int,
+    current_grant_revision: int,
+    grant_id: str,
+    revoked_grant_ids: Optional[List[str]] = None,
+    kid: Optional[str] = None,
+    revoked_kids: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """
+    Re-evalua gobernanza y estado de revocacion justo en el limite de despacho (dispatch boundary).
+    Si el permiso/clave fue revocado o la revision cambio tras encolar, falla cerrado (-32056).
+    """
+    base = evaluate_governance(scenario)
+    rev_grants = set(revoked_grant_ids or [])
+    rev_kids = set(revoked_kids or [])
+    blockers = list(base["blockers"])
+    pathways = list(base["resolution_pathways"])
+    error_code = 0
+
+    if grant_id in rev_grants or (kid and kid in rev_kids):
+        blockers.append("HEKT_GRANT_REVOKED_AT_DISPATCH")
+        pathways.append({"kind": "reauthorize_grant_at_dispatch", "required_role": "permission_authority", "target": None})
+        error_code = DISPATCH_REVOKED_ERROR_CODE
+    elif current_grant_revision != enqueued_grant_revision:
+        blockers.append("HEKT_GRANT_REVISION_DRIFT")
+        pathways.append({"kind": "reverify_updated_grant_revision", "required_role": "permission_authority", "target": None})
+        error_code = DISPATCH_REVOKED_ERROR_CODE
+
+    authorized = len(blockers) == 0
+    return {
+        **base,
+        "execution_authorization": "permitted_in_model" if authorized else "blocked",
+        "legacy_decision": "allow" if authorized else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block"),
+        "dispatch_check": {
+            "grant_id": grant_id,
+            "enqueued_grant_revision": enqueued_grant_revision,
+            "current_grant_revision": current_grant_revision,
+            "revoked_at_dispatch": error_code == DISPATCH_REVOKED_ERROR_CODE,
+            "error_code": error_code,
+        },
+        "blockers": blockers,
+        "resolution_pathways": pathways,
+    }

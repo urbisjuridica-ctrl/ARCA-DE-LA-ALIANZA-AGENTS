@@ -117,3 +117,83 @@ def verify_a2a_message(
         if declared_skill not in allowed_skills:
             return VerificationResult(status="REJECTED", reason="UNDECLARED_CARD_SKILL")
     return res
+
+def verify_a2a_handoff(
+    request_payload: Dict[str, Any],
+    response_payload: Dict[str, Any],
+    *,
+    expected_task_id: Optional[str] = None,
+    expected_marker: Optional[str] = None,
+    nonce: Optional[str] = None,
+    seen_nonces: Optional[set] = None,
+) -> Dict[str, Any]:
+    """
+    Valida de forma cerrada (fail-closed) una entrega A2A:
+      1. Coincidencia exacta de jsonrpc.id entre peticion y respuesta.
+      2. Fijacion de taskId (si la respuesta devuelve un objeto task o se espera un taskId).
+      3. Presencia del marcador esperado (no basta con status.state == 'completed').
+      4. Vinculacion de request_hash, result_hash y control anti-replay de nonce.
+    """
+    req_raw = json.dumps(request_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    res_raw = json.dumps(response_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    request_hash = f"sha256:{hashlib.sha256(req_raw).hexdigest()}"
+    result_hash = f"sha256:{hashlib.sha256(res_raw).hexdigest()}"
+
+    def _fail(reason: str, code: int = -32602) -> Dict[str, Any]:
+        return {
+            "verified": False,
+            "reason": reason,
+            "error_code": code,
+            "request_hash": request_hash,
+            "result_hash": result_hash,
+        }
+
+    if nonce is not None and seen_nonces is not None:
+        if nonce in seen_nonces:
+            return _fail("HEKT_REPLAY_NONCE_REUSED", code=-32051)
+        seen_nonces.add(nonce)
+
+    req_id = request_payload.get("id")
+    res_id = response_payload.get("id")
+    if req_id is None or res_id != req_id:
+        return _fail("RPC_ID_MISMATCH")
+
+    if "error" in response_payload:
+        return _fail("JSONRPC_ERROR_RETURNED")
+
+    result = response_payload.get("result")
+    if not isinstance(result, dict):
+        return _fail("INVALID_RESULT_OBJECT")
+
+    actual_task_id = result.get("id") if result.get("kind") == "task" else result.get("taskId")
+    if expected_task_id is not None and actual_task_id != expected_task_id:
+        return _fail("TASK_ID_MISMATCH")
+
+    collected_texts: List[str] = []
+    for p in result.get("parts") or []:
+        if isinstance(p, dict) and isinstance(p.get("text"), str):
+            collected_texts.append(p["text"])
+    for art in result.get("artifacts") or []:
+        if isinstance(art, dict):
+            for p in art.get("parts") or []:
+                if isinstance(p, dict) and isinstance(p.get("text"), str):
+                    collected_texts.append(p["text"])
+    status_msg = (result.get("status") or {}).get("message") if isinstance(result.get("status"), dict) else None
+    if isinstance(status_msg, dict):
+        for p in status_msg.get("parts") or []:
+            if isinstance(p, dict) and isinstance(p.get("text"), str):
+                collected_texts.append(p["text"])
+
+    joined = "\n".join(collected_texts)
+    if expected_marker and expected_marker not in joined:
+        return _fail("MISSING_EXPECTED_MARKER")
+
+    return {
+        "verified": True,
+        "reason": "HANDOFF_CORRELATED",
+        "error_code": 0,
+        "rpc_id": req_id,
+        "task_id": actual_task_id,
+        "request_hash": request_hash,
+        "result_hash": result_hash,
+    }
