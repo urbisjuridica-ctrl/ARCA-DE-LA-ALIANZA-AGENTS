@@ -77,26 +77,40 @@ class SqliteNonceStore:
 class RedisNonceStore:
     """Adaptador distribuido fail-closed (SET key '1' NX EX <ttl>) para verificadores multi-réplica."""
 
-    def __init__(self, redis_client: Any, prefix: str = "hekt:nonce:", retention_seconds: int = 900):
-        self.client = redis_client
+    def __init__(self, redis_client_or_url: Any, prefix: str = "hekt:nonce:", retention_seconds: int = 900):
         self.prefix = prefix
         self.retention_seconds = max(900, retention_seconds)
+        if isinstance(redis_client_or_url, str):
+            try:
+                import redis  # type: ignore
+                self.client = redis.Redis.from_url(redis_client_or_url, socket_timeout=2.0, socket_connect_timeout=2.0)
+            except Exception:
+                self.client = None
+        else:
+            self.client = redis_client_or_url
 
     def _redis_key(self, nonce_key: str) -> str:
         return f"{self.prefix}{hashlib.sha256(nonce_key.encode('utf-8')).hexdigest()}"
 
     def contains(self, nonce_key: str, now_ts: Optional[int] = None) -> bool:
+        if self.client is None:
+            return True
         try:
             return bool(self.client.exists(self._redis_key(nonce_key)))
         except Exception:
             return True  # fail-closed: ante indisponibilidad, tratar como no disponible/ocupado
 
     def reserve(self, nonce_key: str, now_ts: Optional[int] = None) -> ReserveResult:
+        if self.client is None:
+            return ReserveResult.STORE_UNAVAILABLE
         try:
             ok = self.client.set(self._redis_key(nonce_key), "1", nx=True, ex=self.retention_seconds)
             return ReserveResult.RESERVED if ok else ReserveResult.DUPLICATE
         except Exception:
             return ReserveResult.STORE_UNAVAILABLE
+
+    def add_if_absent(self, nonce_key: str, now_ts: Optional[int] = None) -> bool:
+        return self.reserve(nonce_key, now_ts=now_ts) == ReserveResult.RESERVED
 
 def get_default_nonce_store(db_path: str = "hekt_nonces.sqlite3", redis_url: str | None = None):
     import os

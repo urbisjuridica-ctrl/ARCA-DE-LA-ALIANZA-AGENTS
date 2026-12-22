@@ -94,3 +94,36 @@ def test_aer1_draft26_cold_verifier_pass_and_tamper():
     v_bad = verify_aer1_draft26_receipt(tampered)
     assert v_bad["structural_verdict"] == "fail"
     assert v_bad["reason"] == "OUTPUT_HASH_MISMATCH"
+
+from hekt_nova.nonce_store import RedisNonceStore, ReserveResult, get_default_nonce_store
+
+def test_redis_nonce_store_atomic_and_fail_closed():
+    class FakeRedis:
+        def __init__(self):
+            self.data = {}
+        def exists(self, k):
+            return 1 if k in self.data else 0
+        def set(self, k, v, nx=False, ex=None):
+            if nx and k in self.data:
+                return None
+            self.data[k] = (v, ex)
+            return True
+
+    store = RedisNonceStore(FakeRedis(), retention_seconds=120)
+    assert store.retention_seconds == 900
+    assert store.reserve("nonce-alpha") == ReserveResult.RESERVED
+    assert store.contains("nonce-alpha") is True
+    assert store.reserve("nonce-alpha") == ReserveResult.DUPLICATE
+    assert store.add_if_absent("nonce-alpha") is False
+
+    class BrokenRedis:
+        def exists(self, k): raise ConnectionError("down")
+        def set(self, k, v, nx=False, ex=None): raise ConnectionError("down")
+
+    broken = RedisNonceStore(BrokenRedis())
+    assert broken.reserve("nonce-beta") == ReserveResult.STORE_UNAVAILABLE
+    assert broken.contains("nonce-beta") is True
+
+    via_env = get_default_nonce_store(redis_url="redis://127.0.0.1:6399/0")
+    assert isinstance(via_env, RedisNonceStore)
+    assert via_env.reserve("nonce-gamma") == ReserveResult.STORE_UNAVAILABLE
