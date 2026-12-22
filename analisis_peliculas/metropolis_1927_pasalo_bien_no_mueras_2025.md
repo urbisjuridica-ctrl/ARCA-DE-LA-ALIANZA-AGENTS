@@ -1,6 +1,15 @@
 # Auditoría Hermenéutica y Estructural: *Metrópolis* (1927) × *Pásalo bien, no mueras* (2025)
 
 ```text
+[H::AGT] agent=hekt_nova_auditor | proto=HEKT-NOVA-v3.0.7 | mode=CLAIM_VS_CHECK -> emit=INIT_FILM_SYNTHESIS
+[H::HER] work_primary="Metropolis (1927)" | work_parallel="Pasalo bien, no mueras (2025)" | seg1_anchor=NEGRA_NUEVA_ACHAMOTH(MARIA_ROBOTICA) | seg2_tomb=NEGRA_VIEJA_ACHAMOTH(HEL) | seg3_syzygy=CRISTO(FREDER)+DEMIURGO(ROTWANG)+HEKET_BARBELO(MARIA) | witness=ARQUITECTO(JOH_FREDERSEN) -> emit=RECORD_HERMENEUTIC_CLAIM
+[H::VER] format=SPLIT_SCREEN_SYNC | duration=01:35 | segments=3 | overlays=2 | artifact=analisis_peliculas/metropolis_1927_pasalo_bien_no_mueras_2025.md -> emit=VERIFY_VISUAL_STRUCTURE
+[H::AUD] claim_vs_check=ENFORCED | receipt_std=AER1_DRAFT26 | metadata_hash=sha256:6e996737b34bc5bb09c8252fa54a0ab1de016a0f24740089047a1df639e5d39d | ledger=witness_ledger.jsonl -> emit=SEAL_WITNESS
+[H::END] status=SEALED | policy=FAIL_CLOSED | commit=31990f1 -> emit=COMPLETE
+```
+
+
+```text
 [H::AGT] agent=hekt_nova_auditor | proto=HEKT-NOVA-v3.0.7 | mode=CLAIM_VS_CHECK -> emit=SEAL_FILM_AUDIT
 [H::HER] work_primary="Metropolis (1927)" | work_parallel="Pasalo bien, no mueras (2025)" | claim_type=HERMENEUTIC_DECODING -> emit=RECORD_CLAIM
 [H::VER] visual_sync=CONFIRMED | split_screen_segments=3 | overlays_extracted=2 -> emit=VERIFY_VISUAL_TRACE
