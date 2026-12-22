@@ -198,6 +198,14 @@ import { withHektNova } from "@arca-agents/hekt-nova";
 | **AER-1** *(Execution Evidence)* | Operation evidence & lifecycle receipts | Verified 1-to-1 state mapping (`docs/AER1_STATE_MAPPING.md` + `hekt_nova/aer1_adapter.py`) |
 | **LangGraph / CrewAI / AutoGen** | Python & TypeScript multi-agent graphs | `@hekt_verified_node`, `@hekt_require_verified_input`, and `@arca-agents/hekt-nova` |
 
+### Gobernanza Dual, Control al Despachar y Correlación de Handoff (`hekt_nova/governance.py`)
+
+Incorporadas en el paquete Python y validadas en la suite de conformidad (`42/42` tests pasando):
+
+- **Motor de Gobernanza Dual (`evaluate_governance` / `evaluate_governance_with_receipt`):** Separa de forma explícita la autorización de ejecución en tiempo real (`permitted_in_model` vs. `blocked`, *fail-closed*) de las vías de remediación organizativa (`resolution_pathways`, sin inventar contactos cuando `target` es nulo), aplicando separación estricta de auditoría (`INDEPENDENT_REVIEW_CONFLICT`), capacidad entera (`TRANSFER_CAPACITY_NOT_MET`), puerta humana obligatoria (`APPROVAL_MISSING`) y generación de recibos **AER-1 draft-26** (Tabla 1, esquema `0.4`) con *snapshot* de entradas.
+- **Re-verificación puntual de revocación al despachar (`verify_dispatch_boundary`, `-32056`):** Comprueba en el límite de despacho que el permiso (`grant_id`), la clave (`kid`) y la revisión de política no hayan sido revocados ni modificados desde el encolado (*enqueue*).
+- **Correlación estricta de *Handoff* A2A (`verify_a2a_handoff` en `hekt_nova/a2a_bridge.py`):** Exige coincidencia exacta de `jsonrpc.id`, `taskId`, marcador esperado, *hashes* canónicos SHA-256 de petición y respuesta (`request_hash` / `result_hash`) y control *anti-replay* (`-32051`).
+
 ### Interoperabilidad A2A (Agent-to-Agent Protocol + HEKT-NOVA v3.0.7)
 
 Propuesta de extensión oficial en [a2aproject/A2A#2536](https://github.com/a2aproject/A2A/discussions/2536). HEKT-NOVA opera como extensión opcional (`required: false`, `mimeType: "application/hekt-nova"`) sobre el estándar **A2A**, separando el transporte de tareas (`tasks/send`, `tasks/get`) de la verificación criptográfica *fail-closed* (`Ed25519` + `SHA-256` + `SqliteNonceStore`):
