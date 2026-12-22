@@ -195,3 +195,34 @@ def test_google_adk_dropin_callbacks_and_aer1_receipt(tmp_path):
     lines = log_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
+
+import base64
+from examples.langgraph_eu_ai_act.hekt_langgraph_guard import hekt_langgraph_node
+
+def test_langgraph_dropin_chained_aer1_receipts_and_fail_closed(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "lg_aer1.jsonl"
+
+    @hekt_langgraph_node(node_name="step_one", private_key_hex=priv, public_key_hex=pub, receipt_log_path=log_file)
+    def step_one(state: dict) -> dict:
+        return {"classified": True}
+
+    @hekt_langgraph_node(node_name="step_two", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+    def step_two(state: dict) -> dict:
+        return {"committed": True}
+
+    s1 = step_one({"case": "LG-1", "human_approved": True})
+    s2 = step_two(s1)
+    assert s2["committed"] is True
+
+    recs = [json.loads(line) for line in log_file.read_text(encoding="utf-8").strip().splitlines()]
+    assert len(recs) == 2
+    assert all(verify_aer1_draft26_receipt(r)["structural_verdict"] == "pass" for r in recs)
+    step2_payload = json.loads(base64.b64decode(recs[1]["canonical_bytes"]).decode("utf-8"))
+    assert step2_payload["prev_receipt_hash"] == recs[0]["metadata_hash"]
+
+    try:
+        step_two({"case": "LG-2", "human_approved": False})
+        assert False, "Expected fail-closed block"
+    except PermissionError:
+        pass
