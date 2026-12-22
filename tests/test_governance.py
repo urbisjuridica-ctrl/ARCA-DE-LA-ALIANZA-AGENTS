@@ -294,3 +294,24 @@ def test_mcp_audit_wrapper_allowlist_approval_and_aer1_receipt(tmp_path):
     lines = log_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
+
+from examples.claude_agent_sdk.hekt_claude_hooks import HektClaudeAgentHooks
+
+def test_claude_agent_sdk_dropin_hooks_and_aer1_receipt(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "claude_aer1.jsonl"
+    hooks = HektClaudeAgentHooks(private_key_hex=priv, public_key_hex=pub, allowed_tools={"Read", "Bash"}, receipt_log_path=log_file)
+
+    denied_tool = hooks.pre_tool_use({"tool_name": "WebFetch", "tool_input": {"url": "https://example.com"}}, tool_use_id="t1")
+    assert denied_tool["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    denied_unapproved = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}, "human_approved": False}, tool_use_id="t2")
+    assert denied_unapproved["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    allowed = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "ls"}, "human_approved": True}, tool_use_id="t3")
+    assert allowed["hookSpecificOutput"]["permissionDecision"] == "allow"
+    hooks.post_tool_use({"tool_name": "Bash", "tool_response": {"stdout": "ok"}}, tool_use_id="t3")
+
+    lines = log_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
