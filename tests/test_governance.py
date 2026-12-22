@@ -80,3 +80,17 @@ def test_a2a_handoff_correlation_and_anti_replay():
 
     no_marker = verify_a2a_handoff(req, {**ok_res, "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}}}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
     assert no_marker["verified"] is False and no_marker["reason"] == "MISSING_EXPECTED_MARKER"
+
+from hekt_nova.aer1_adapter import to_aer1_draft26_receipt, verify_aer1_draft26_receipt
+
+def test_aer1_draft26_cold_verifier_pass_and_tamper():
+    rec = to_aer1_draft26_receipt(b'{"case":"cold-check-ok"}', tool_name="hekt_test", tool_version="3.0.7", tool_scope="unit")
+    v = verify_aer1_draft26_receipt(rec)
+    assert v["structural_verdict"] == "pass"
+    assert v["id_verdict"] == "unverified"
+    assert v["anchors"] == "absent"
+
+    tampered = {**rec, "canonical_bytes": "eyJjYXNlIjoiY29sZC1jaGVjay1ubyJ9"}
+    v_bad = verify_aer1_draft26_receipt(tampered)
+    assert v_bad["structural_verdict"] == "fail"
+    assert v_bad["reason"] == "OUTPUT_HASH_MISMATCH"

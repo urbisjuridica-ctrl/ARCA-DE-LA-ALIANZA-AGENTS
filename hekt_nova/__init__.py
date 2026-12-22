@@ -32,3 +32,4 @@ from hekt_nova.a2a_bridge import compute_agent_card_sha256, emit_card_bound_a2a_
 from hekt_nova.governance import POLICY_REVISION, compute_policy_digest, evaluate_governance, evaluate_governance_with_receipt
 from hekt_nova.governance import DISPATCH_REVOKED_ERROR_CODE, verify_dispatch_boundary
 from hekt_nova.a2a_bridge import verify_a2a_handoff
+from hekt_nova.aer1_adapter import AER1_SECTION6_OUTCOMES, verify_aer1_draft26_receipt
