@@ -174,3 +174,24 @@ def test_openai_agents_sdk_dropin_guard_and_aer1_receipt(tmp_path):
         assert False, "Expected fail-closed block"
     except PermissionError:
         pass
+
+from examples.google_adk.hekt_adk_callbacks import HektAdkToolGuard
+
+def test_google_adk_dropin_callbacks_and_aer1_receipt(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "adk_aer1.jsonl"
+    guard = HektAdkToolGuard(private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+
+    blocked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c1", "human_approved": False})
+    assert blocked is not None and blocked["status"] == "blocked"
+
+    revoked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c2", "human_approved": True, "grant_revoked": True})
+    assert revoked is not None and revoked["error_code"] == -32056
+
+    allowed = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3", "human_approved": True})
+    assert allowed is None
+    guard.after_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3"}, {"cluster_id": "gke-09"})
+
+    lines = log_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
