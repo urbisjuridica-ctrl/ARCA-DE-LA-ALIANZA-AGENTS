@@ -127,3 +127,23 @@ def test_redis_nonce_store_atomic_and_fail_closed():
     via_env = get_default_nonce_store(redis_url="redis://127.0.0.1:6399/0")
     assert isinstance(via_env, RedisNonceStore)
     assert via_env.reserve("nonce-gamma") == ReserveResult.STORE_UNAVAILABLE
+
+import base64
+from hekt_nova.trust_store import DynamicTrustBundle
+
+def test_dynamic_trust_bundle_rotation_jwks_and_revocation():
+    pub_k1 = "cdd0bfe86373a95b246f29e3346edfd3d80b478aaa8392b3dc5b7e8bb89849e0"
+    pub_k2_raw = bytes.fromhex("11" * 32)
+    jwk_x = base64.urlsafe_b64encode(pub_k2_raw).decode("ascii").rstrip("=")
+
+    state = {"doc": {"keys": {"custody-k1": {"public_key_hex": pub_k1, "status": "active"}}}}
+    bundle = DynamicTrustBundle(lambda: state["doc"], ttl_seconds=60)
+
+    assert bundle.get_public_key("custody-k1", now=1000) == pub_k1
+    assert bundle.get_public_key("custody-k2", now=1001) is None
+
+    state["doc"] = {"keys": [{"kty": "OKP", "crv": "Ed25519", "kid": "custody-k2", "x": jwk_x}]}
+    assert bundle.get_public_key("custody-k2", now=1002) == pub_k2_raw.hex()
+
+    bundle.revoke("custody-k2")
+    assert bundle.get_public_key("custody-k2", now=1003) is None
