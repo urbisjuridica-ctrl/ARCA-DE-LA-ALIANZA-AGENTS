@@ -226,3 +226,35 @@ def test_langgraph_dropin_chained_aer1_receipts_and_fail_closed(tmp_path):
         assert False, "Expected fail-closed block"
     except PermissionError:
         pass
+
+from examples.crewai_guard.hekt_crewai_guard import HektCrewAIGuard
+
+def test_crewai_dropin_audit_separation_and_aer1_receipt(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "crewai_aer1.jsonl"
+    guard = HektCrewAIGuard(private_key_hex=priv, public_key_hex=pub, receipt_log_path=log_file)
+
+    try:
+        guard.authorize_task(
+            task_id="T-1",
+            agent_id="auditor",
+            agent_responsibilities=["independent_review", "incident_routing"],
+            delegated_permissions=["ROUTE_INCIDENT"],
+            action="transfer",
+        )
+        assert False, "Expected INDEPENDENT_REVIEW_CONFLICT block"
+    except PermissionError as exc:
+        assert "INDEPENDENT_REVIEW_CONFLICT" in str(exc)
+
+    guard.authorize_task(
+        task_id="T-2",
+        agent_id="ops",
+        agent_responsibilities=["incident_routing"],
+        delegated_permissions=["ROUTE_INCIDENT"],
+        action="incident_routing",
+    )
+    guard.task_callback({"task_id": "T-2", "agent": "ops", "raw": "Routed"})
+
+    lines = log_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
