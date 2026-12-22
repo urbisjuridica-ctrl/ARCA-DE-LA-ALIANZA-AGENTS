@@ -258,3 +258,39 @@ def test_crewai_dropin_audit_separation_and_aer1_receipt(tmp_path):
     lines = log_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
+
+from examples.mcp_audit_wrapper.hekt_mcp_audit_proxy import HektMcpAuditWrapper
+
+def test_mcp_audit_wrapper_allowlist_approval_and_aer1_receipt(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "mcp_aer1.jsonl"
+    calls = []
+
+    def upstream(req: dict) -> dict:
+        calls.append(req["id"])
+        return {"jsonrpc": "2.0", "id": req["id"], "result": {"ok": True}}
+
+    proxy = HektMcpAuditWrapper(
+        upstream,
+        private_key_hex=priv,
+        public_key_hex=pub,
+        allowed_tools={"read_file", "merge_pr"},
+        approval_required_tools={"merge_pr"},
+        receipt_log_path=log_file,
+    )
+
+    blocked_tool = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "exec_shell"}})
+    assert blocked_tool["error"]["code"] == -32050
+    assert calls == []
+
+    blocked_unapproved = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "merge_pr", "arguments": {"pr": 12}}})
+    assert blocked_unapproved["error"]["code"] == -32056
+    assert calls == []
+
+    ok_res = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "merge_pr", "arguments": {"pr": 12}}}, human_approved=True)
+    assert ok_res["result"]["ok"] is True
+    assert calls == [3]
+
+    lines = log_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
