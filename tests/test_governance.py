@@ -147,3 +147,30 @@ def test_dynamic_trust_bundle_rotation_jwks_and_revocation():
 
     bundle.revoke("custody-k2")
     assert bundle.get_public_key("custody-k2", now=1003) is None
+
+import json
+from examples.openai_agents_sdk.hekt_openai_guard import hekt_verified_tool
+from hekt_nova.aer1_adapter import verify_aer1_draft26_receipt
+from hekt_nova.crypto_signer import generate_keypair
+
+def test_openai_agents_sdk_dropin_guard_and_aer1_receipt(tmp_path):
+    priv, pub = generate_keypair()
+    log_file = tmp_path / "openai_aer1.jsonl"
+
+    @hekt_verified_tool(tool_name="release_payment", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+    def release_payment(invoice_id: str) -> dict:
+        return {"invoice_id": invoice_id, "paid": True}
+
+    out = release_payment(invoice_id="INV-99", _human_approved=True)
+    assert out == {"invoice_id": "INV-99", "paid": True}
+
+    lines = log_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    check = verify_aer1_draft26_receipt(json.loads(lines[0]))
+    assert check["structural_verdict"] == "pass"
+
+    try:
+        release_payment(invoice_id="INV-100", _human_approved=False)
+        assert False, "Expected fail-closed block"
+    except PermissionError:
+        pass
