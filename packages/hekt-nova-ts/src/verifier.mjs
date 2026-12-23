@@ -132,3 +132,86 @@ export function withHektNova(handler, options = {}) {
     return await handler(request, res, ...rest);
   };
 }
+
+export function validateA2aAgentCard(card) {
+  if (!card || typeof card !== "object" || Array.isArray(card)) return { valid: false, reason: "INVALID_CARD_OBJECT" };
+  for (const k of ["name", "description", "url", "version", "protocolVersion"]) {
+    if (typeof card[k] !== "string" || !card[k].trim()) return { valid: false, reason: `MISSING_FIELD:${k}` };
+  }
+  if (card.protocolVersion !== "0.3.0") return { valid: false, reason: "UNSUPPORTED_PROTOCOL_VERSION" };
+  if (!card.capabilities || typeof card.capabilities !== "object") return { valid: false, reason: "MISSING_CAPABILITIES" };
+  for (const m of ["defaultInputModes", "defaultOutputModes"]) {
+    if (!Array.isArray(card[m]) || !card[m].length || !card[m].every((x) => typeof x === "string" && x.trim())) {
+      return { valid: false, reason: `INVALID_${m.toUpperCase()}` };
+    }
+  }
+  if (!Array.isArray(card.skills) || !card.skills.length) return { valid: false, reason: "EMPTY_SKILLS" };
+  for (const s of card.skills) {
+    if (!s || typeof s !== "object" || typeof s.id !== "string" || !s.id.trim() || typeof s.name !== "string" || !s.name.trim() || typeof s.description !== "string" || !s.description.trim()) {
+      return { valid: false, reason: "INVALID_SKILL_FIELDS" };
+    }
+    if (!Array.isArray(s.tags) || !s.tags.length || !s.tags.every((t) => typeof t === "string" && t.trim())) {
+      return { valid: false, reason: "MISSING_SKILL_TAGS" };
+    }
+  }
+  return { valid: true, reason: "A2A_V030_CARD_VALID" };
+}
+
+export function parseA2aChallenge(message, maxTextBytes = 2048) {
+  if (!message || typeof message !== "object" || !Array.isArray(message.parts) || !message.parts.length) {
+    return { valid: false, reason: "EMPTY_MESSAGE_PARTS", error_code: -32602 };
+  }
+  const tokens = [];
+  let source = "none";
+  for (const p of message.parts) {
+    if (!p || typeof p !== "object") continue;
+    if (p.kind === "data" && p.data && typeof p.data === "object" && p.data.challenge !== undefined) {
+      if (typeof p.data.challenge !== "string" || !/^[A-Za-z0-9._-]{6,128}$/.test(p.data.challenge)) {
+        return { valid: false, reason: "INVALID_DATA_CHALLENGE_FORMAT", error_code: -32602 };
+      }
+      tokens.push(p.data.challenge);
+      source = "data_part";
+    } else if (p.kind === "text" && typeof p.text === "string") {
+      if (Buffer.byteLength(p.text, "utf8") > maxTextBytes) {
+        return { valid: false, reason: "TEXT_PART_EXCEEDS_MAX_BYTES", error_code: -32602 };
+      }
+      const rx = /(?:^|[\s;,(])challenge\s*[:=]\s*([A-Za-z0-9._-]{6,128})(?=$|[\s;,)])/g;
+      let m;
+      while ((m = rx.exec(p.text)) !== null) {
+        tokens.push(m[1]);
+        if (source === "none") source = "text_part";
+      }
+    }
+  }
+  const uniq = [...new Set(tokens)];
+  if (!uniq.length) return { valid: false, reason: "MISSING_EXPLICIT_CHALLENGE", error_code: -32602 };
+  if (uniq.length > 1) return { valid: false, reason: "AMBIGUOUS_MULTIPLE_CHALLENGES", error_code: -32602 };
+  return { valid: true, reason: "CHALLENGE_EXTRACTED", error_code: 0, challenge: uniq[0], source };
+}
+
+const AER1_OUTCOMES = new Set(["verified", "verification failed", "rejected with a reason", "not checked", "absent"]);
+const REQ_AER1 = ["id", "receipt_schema_version", "created_at", "tool", "provenance_class", "canonical_bytes", "output_hash", "verification_status", "metadata_hash"];
+
+export function verifyAer1Draft26Receipt(receipt, opts = {}) {
+  const fail = (reason) => ({ structural_verdict: "fail", reason, id_verdict: "unverified", anchors: "absent" });
+  if (!receipt || typeof receipt !== "object" || REQ_AER1.some((k) => !(k in receipt))) return fail("MISSING_TABLE1_FIELDS");
+  if (receipt.receipt_schema_version !== "0.4" || !AER1_OUTCOMES.has(receipt.verification_status)) return fail("INVALID_SCHEMA_OR_STATUS");
+  const t = receipt.tool;
+  if (!t || typeof t !== "object" || Object.keys(t).sort().join(",") !== "name,scope,version") return fail("INVALID_TOOL_OBJECT");
+  const raw = Buffer.from(String(receipt.canonical_bytes), "base64");
+  if (raw.toString("base64") !== receipt.canonical_bytes) return fail("NON_CANONICAL_BASE64");
+  const outHash = `sha256:${crypto.createHash("sha256").update(raw).digest("hex")}`;
+  if (outHash !== receipt.output_hash) return fail("OUTPUT_HASH_MISMATCH");
+  const metaJson = JSON.stringify({ created_at: receipt.created_at, id: receipt.id, output_hash: outHash, provenance_class: receipt.provenance_class, receipt_schema_version: "0.4", tool: { name: t.name, scope: t.scope, version: t.version } });
+  const metaHash = `sha256:${crypto.createHash("sha256").update(metaJson, "utf8").digest("hex")}`;
+  if (metaHash !== receipt.metadata_hash) return fail("METADATA_HASH_MISMATCH");
+  if (opts.expectedId && receipt.id !== opts.expectedId) return fail("EXPECTED_ID_MISMATCH");
+  if (opts.expectedReceiptUrl && receipt.receipt_url !== opts.expectedReceiptUrl) return fail("EXPECTED_RECEIPT_URL_MISMATCH");
+  let anchors = "absent";
+  if (receipt.anchors !== undefined) {
+    if (!Array.isArray(receipt.anchors) || !receipt.anchors.length || !receipt.anchors.every((a) => a && typeof a.type === "string" && /^sha256:[0-9a-f]{64}$/.test(a.digest))) return fail("INVALID_ANCHOR_FORMAT");
+    anchors = opts.trustedAnchorDigests && receipt.anchors.some((a) => opts.trustedAnchorDigests.has(a.digest)) ? "verified" : "present";
+  }
+  const idVerified = Boolean((opts.expectedId && receipt.id === opts.expectedId) || (opts.expectedReceiptUrl && receipt.receipt_url === opts.expectedReceiptUrl));
+  return { structural_verdict: "pass", reason: "AER1_DRAFT26_SECTION6_PASS", output_hash: outHash, metadata_hash: metaHash, id_verdict: idVerified ? "verified" : "unverified", anchors };
+}

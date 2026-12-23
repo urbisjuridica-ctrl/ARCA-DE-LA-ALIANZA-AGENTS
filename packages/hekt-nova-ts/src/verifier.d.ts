@@ -29,3 +29,7 @@ export function withHektNova<TReq, TRes>(
   handler: (req: TReq, verification: VerificationResult, ...rest: unknown[]) => Promise<TRes> | TRes,
   options?: HektMiddlewareOptions
 ): (req: TReq, ...rest: unknown[]) => Promise<TRes>;
+
+export function validateA2aAgentCard(card: unknown): { valid: boolean; reason: string };
+export function parseA2aChallenge(message: unknown, maxTextBytes?: number): { valid: boolean; reason: string; error_code: number; challenge?: string; source?: string };
+export function verifyAer1Draft26Receipt(receipt: unknown, opts?: { expectedId?: string; expectedReceiptUrl?: string; trustedAnchorDigests?: Set<string> }): { structural_verdict: "pass" | "fail"; reason: string; output_hash?: string; metadata_hash?: string; id_verdict: "verified" | "unverified"; anchors: "absent" | "present" | "verified" };
