@@ -1,5 +1,25 @@
 # Mapa de Arquitectura de HEKT-NOVA (`v3.0.7+`)
 
+## Flujo de funcionamiento de HEKT-NOVA (De extremo a extremo)
+
+```text
+[1. EMISION FIRMADA (Claim)] -> Firma Ed25519/PQC + cabecera [H::AUD] ... -> emit=ACTION
+              |
+              v  (MCP / A2A / HTTP Sidecar / LangGraph)
+[2. ADUANA FAIL-CLOSED (Check)] -> Gramatica + TrustBundle + Ed25519 + SHA256 + Anti-Replay + Revocacion
+       |                                  |
+  [FALLA / DUDA]                    [TODO VALIDO]
+       v                                  v
+[3A. BLOQUEO / RETENCION]         [3B. EJECUCION AUTORIZADA]
+ REJECTED / -32051 / Gate humano   Estado VALID -> Ejecuta accion
+       |                                  |
+       +----------------+-----------------+
+                        v
+[4. TESTIGO INMUTABLE (Witness + AER-1)] -> witness_ledger.jsonl (SHA-256) + recibo portable (hekt-verify-receipt)
+```
+
+> **Regla de oro:** Ningun agente certifica su propio trabajo; toda cabecera es un `Claim` hasta que el verificador externo (`Check`) sella el `Witness`.
+
 Este documento explica en lenguaje claro qué función cumple cada módulo dentro del paquete `hekt_nova/` y cómo se conectan entre sí sin mezclarse.
 
 ---
