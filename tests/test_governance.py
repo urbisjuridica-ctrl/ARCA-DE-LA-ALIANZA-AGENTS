@@ -336,3 +336,36 @@ def test_a2a_v030_agent_card_schema_and_tags_validation():
     bad_res = validate_a2a_agent_card(broken)
     assert bad_res["valid"] is False
     assert "SKILL_0_MISSING_OR_EMPTY_TAGS" in bad_res["errors"]
+
+from hekt_nova.agent_runtime import SignedAgentEmitter
+from hekt_nova.receipt_verifier import verify_signed_hekt_and_aer1
+
+def test_end_to_end_ed25519_and_aer1_self_contained_vector():
+    emitter = SignedAgentEmitter("hekt_external_auditor", key_id="audit-k1", audience="interop-test")
+    canonical_payload = '{"case":"interop-vector-01","decision":"block","reason":"audit_independence"}'
+    signed = emitter.emit_verified(
+        "AUD",
+        "VERIFY_TRACE",
+        {"case": "interop-vector-01"},
+        body=canonical_payload,
+    )
+    assert signed["status"] == "VALID"
+
+    receipt = to_aer1_draft26_receipt(
+        canonical_payload.encode("utf-8"),
+        tool_name="hekt_external_auditor",
+        tool_version="3.0.7",
+        tool_scope="interop-vector",
+        provenance_class="LOGGED BY AGENT",
+    )
+
+    ok = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt)
+    assert ok["verified"] is True
+    assert ok["reason"] == "ED25519_AND_AER1_VERIFIED"
+    assert ok["payload_sha256"] == receipt["output_hash"]
+
+    # 1-byte tamper in signed payload fails closed immediately
+    tampered_msg = signed["message"].replace('"block"', '"allow"')
+    bad = verify_signed_hekt_and_aer1(tampered_msg, emitter.public_key_hex, receipt)
+    assert bad["verified"] is False
+    assert bad["reason"] == "HEADER_PAYLOAD_SHA256_MISMATCH"
