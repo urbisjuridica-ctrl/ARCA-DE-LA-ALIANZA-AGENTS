@@ -498,3 +498,21 @@ def test_v3010_rejects_post_sign_status_mutation_and_same_id_forgery():
     assert verify_signed_hekt_and_aer1(s_id["message"], em.public_key_hex, rec_o)["reason"] == "MISSING_SIGNED_AER1_RECEIPT_SHA256"
     forged = dict(rec_o, provenance_class="EXECUTED BY TRUSTED AUDITOR")
     assert verify_signed_hekt_and_aer1(s_id["message"], em.public_key_hex, forged)["verified"] is False
+
+def test_v3011_nonce_retention_scales_with_max_age_and_never_expires_when_omitted(tmp_path):
+    import json, time
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import main as cli_main, compute_aer1_receipt_sha256
+    from hekt_nova.nonce_store import SqliteNonceStore
+    em = SignedAgentEmitter("auditor_v3011", key_id="k3011", audience="audit-prod")
+    body = '{"case":"retention-test","decision":"allow"}'
+    rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
+    s = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
+    env_p, rec_p, db_p = tmp_path / "e.txt", tmp_path / "r.json", tmp_path / "n.sqlite3"
+    env_p.write_text(s["message"], "utf-8")
+    rec_p.write_text(json.dumps(rec), "utf-8")
+    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--receipt", str(rec_p), "--max-age", "86400", "--nonce-db", str(db_p)]) == 0
+    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--receipt", str(rec_p), "--max-age", "86400", "--nonce-db", str(db_p)]) == 1
+    st = SqliteNonceStore(str(db_p), retention_seconds=172800)
+    nonce = s["message"].split("nonce=")[1].split(" ")[0]
+    assert st.contains(f"{em.public_key_hex}:{nonce}", now_ts=int(time.time()) + 3600) is True

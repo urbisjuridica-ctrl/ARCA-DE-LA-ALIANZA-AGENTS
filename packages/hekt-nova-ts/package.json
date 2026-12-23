@@ -1,6 +1,6 @@
 {
   "name": "@arca-agents/hekt-nova",
-  "version": "3.0.10",
+  "version": "3.0.11",
   "description": "Zero-dependency fail-closed cryptographic verifier for HEKT-NOVA v3.0.6 & A2A agent tasks (Ed25519 + Twisted Edwards + SHA-256)",
   "type": "module",
   "main": "./src/verifier.mjs",

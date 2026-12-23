@@ -9,7 +9,7 @@ from hekt_nova.hekt_external_verifier import (
 )
 from .crypto_signer import generate_keypair, sign_header_payload, verify_header_signature, HAS_ED25519
 
-__version__ = "3.0.10"
+__version__ = "3.0.11"
 
 from hekt_nova.integrations import hekt_verified_node, hekt_require_verified_input, verify_node_handoff, HektVerificationError
 

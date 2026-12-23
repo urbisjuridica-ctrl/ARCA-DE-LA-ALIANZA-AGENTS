@@ -96,14 +96,15 @@ def main(argv=None) -> int:
         from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
         em = SignedAgentEmitter("hekt_cli_selftest", key_id="cli-k1", audience="cli-selftest")
         body = '{"case":"cli-selftest-01","decision":"block"}'
-        r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="hekt_cli_selftest", tool_version="3.0.10", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT", verification_status="verified")
+        r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="hekt_cli_selftest", tool_version="3.0.11", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT", verification_status="verified")
         s = em.emit_verified("AUD", "VERIFY_TRACE", {"case": "cli-selftest-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(r)}"}, body=body)
         res = verify_signed_hekt_and_aer1(s["message"], em.public_key_hex, r, expected_audience="cli-selftest", max_age_seconds=300, nonce_store=SqliteNonceStore(str(Path(__import__("tempfile").mkdtemp())/"selftest.sqlite3")))
         print(json.dumps(res, indent=2))
         return 0 if res.get("verified") is True else 1
     if not (a.envelope and a.pubkey and a.receipt):
         p.error("require --envelope, --pubkey, and --receipt (or --self-test)")
-    store = SqliteNonceStore(a.nonce_db) if a.nonce_db else None
+    ret = max(900, a.max_age * 2) if a.max_age is not None else 3153600000
+    store = SqliteNonceStore(a.nonce_db, retention_seconds=ret) if a.nonce_db else None
     res = verify_signed_hekt_and_aer1(Path(a.envelope).read_text("utf-8"), a.pubkey.strip(), json.loads(Path(a.receipt).read_text("utf-8")), expected_audience=a.audience, max_age_seconds=a.max_age, nonce_store=store)
     print(json.dumps(res, indent=2))
     return 0 if res.get("verified") is True else 1

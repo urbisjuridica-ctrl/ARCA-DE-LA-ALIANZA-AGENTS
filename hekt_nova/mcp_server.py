@@ -5,7 +5,7 @@ def handle_rpc(req: dict) -> dict:
     method = req.get("method", "")
     rid = req.get("id")
     if method == "initialize":
-        return {"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": "2024-11-05", "serverInfo": {"name": "hekt-nova-verifier", "version": "3.0.10"}, "capabilities": {"tools": {}}}}
+        return {"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": "2024-11-05", "serverInfo": {"name": "hekt-nova-verifier", "version": "3.0.11"}, "capabilities": {"tools": {}}}}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [
             {"name": "verify_hekt_claim", "description": "Verifica deterministamente una cabecera HEKT-NOVA v2.4 (VALID/REJECTED/UNVERIFIED) y registra testigo SHA-256.", "inputSchema": {"type": "object", "properties": {"header": {"type": "string"}, "artifact_path": {"type": "string"}}, "required": ["header"]}},
