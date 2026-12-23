@@ -5,20 +5,52 @@ from hekt_nova.hekt_external_verifier import verify_message, canonicalize_text_b
 from hekt_nova.__version__ import __version__
 
 HEKT_A2A_MIME = "application/hekt-nova"
-HEKT_A2A_EXTENSION_URI = "https://" + "https://github.com"
+HEKT_A2A_EXTENSION_URI = "https://github.com"
 
 def compute_agent_card_sha256(agent_card: Dict[str, Any]) -> str:
     """Calcula el digest SHA-256 canónico de una AgentCard A2A (/.well-known/agent.json)."""
     canonical = json.dumps(agent_card, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(canonical).hexdigest()
 
-def build_a2a_agent_card(name: str, description: str, url: str, agent_version: str = __version__, skills: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """Construye una Agent Card compatible con A2A declarando la extensión opcional HEKT-NOVA."""
+def build_a2a_agent_card(
+    name: str,
+    description: str,
+    url: str,
+    agent_version: str = __version__,
+    skills: Optional[List[Dict[str, Any]]] = None,
+    protocol_version: str = "0.3.0",
+    default_input_modes: Optional[List[str]] = None,
+    default_output_modes: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Construye una Agent Card estricta compatible con A2A v0.3.0 declarando la extensión opcional HEKT-NOVA."""
+    normalized_skills: List[Dict[str, Any]] = []
+    for s in (skills or []):
+        if not isinstance(s, dict):
+            raise ValueError("Each skill entry must be a dict")
+        item = dict(s)
+        tags = item.get("tags")
+        if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t.strip() for t in tags):
+            item["tags"] = ["hekt-nova", "verifiable-audit"]
+        normalized_skills.append(item)
+
+    if not normalized_skills:
+        normalized_skills.append(
+            {
+                "id": "hekt-nova-verify",
+                "name": "HEKT-NOVA Fail-Closed Attestation & Audit",
+                "description": "Verifies Ed25519 signed HEKT-NOVA claims against canonical SHA-256 artifacts.",
+                "tags": ["hekt-nova", "ed25519", "audit", "fail-closed"],
+            }
+        )
+
     return {
         "name": name,
         "description": description,
         "url": url,
         "version": agent_version,
+        "protocolVersion": protocol_version,
+        "defaultInputModes": list(default_input_modes or ["text/plain", HEKT_A2A_MIME]),
+        "defaultOutputModes": list(default_output_modes or ["text/plain", HEKT_A2A_MIME]),
         "capabilities": {
             "streaming": True,
             "pushNotifications": False,
@@ -40,8 +72,44 @@ def build_a2a_agent_card(name: str, description: str, url: str, agent_version: s
                 }
             ],
         },
-        "skills": skills or [],
+        "skills": normalized_skills,
     }
+
+def validate_a2a_agent_card(agent_card: Dict[str, Any]) -> Dict[str, Any]:
+    """Valida fail-closed una AgentCard frente al esquema estricto de A2A v0.3.0 (incluyendo skills.tags)."""
+    errors: List[str] = []
+    if not isinstance(agent_card, dict):
+        return {"valid": False, "errors": ["AGENT_CARD_NOT_OBJECT"]}
+
+    for req_str in ("name", "description", "url", "version", "protocolVersion"):
+        val = agent_card.get(req_str)
+        if not isinstance(val, str) or not val.strip():
+            errors.append(f"MISSING_OR_EMPTY_{req_str.upper()}")
+
+    for mode_key in ("defaultInputModes", "defaultOutputModes"):
+        modes = agent_card.get(mode_key)
+        if not isinstance(modes, list) or not modes or not all(isinstance(m, str) and m.strip() for m in modes):
+            errors.append(f"INVALID_{mode_key.upper()}")
+
+    if not isinstance(agent_card.get("capabilities"), dict):
+        errors.append("MISSING_CAPABILITIES_OBJECT")
+
+    skills = agent_card.get("skills")
+    if not isinstance(skills, list) or not skills:
+        errors.append("MISSING_OR_EMPTY_SKILLS")
+    else:
+        for idx, sk in enumerate(skills):
+            if not isinstance(sk, dict):
+                errors.append(f"SKILL_{idx}_NOT_OBJECT")
+                continue
+            for sk_str in ("id", "name", "description"):
+                if not isinstance(sk.get(sk_str), str) or not str(sk.get(sk_str)).strip():
+                    errors.append(f"SKILL_{idx}_MISSING_{sk_str.upper()}")
+            tags = sk.get("tags")
+            if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t.strip() for t in tags):
+                errors.append(f"SKILL_{idx}_MISSING_OR_EMPTY_TAGS")
+
+    return {"valid": len(errors) == 0, "errors": errors}
 
 def wrap_hekt_a2a_part(hekt_message: str, human_summary: Optional[str] = None) -> Dict[str, Any]:
     """Envuelve un mensaje firmado HEKT-NOVA en un Message A2A (Part principal application/hekt-nova + fallback legible opcional)."""

@@ -315,3 +315,24 @@ def test_claude_agent_sdk_dropin_hooks_and_aer1_receipt(tmp_path):
     lines = log_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     assert verify_aer1_draft26_receipt(json.loads(lines[0]))["structural_verdict"] == "pass"
+
+from hekt_nova.a2a_bridge import build_a2a_agent_card, validate_a2a_agent_card
+
+def test_a2a_v030_agent_card_schema_and_tags_validation():
+    card = build_a2a_agent_card(
+        name="HEKT-NOVA Test Agent",
+        description="Strict v0.3.0 schema check",
+        url="https://example.org",
+        skills=[{"id": "custom-skill", "name": "Custom", "description": "Tests auto tags"}],
+    )
+    res = validate_a2a_agent_card(card)
+    assert res["valid"] is True
+    assert res["errors"] == []
+    assert card["protocolVersion"] == "0.3.0"
+    assert card["skills"][0]["tags"] == ["hekt-nova", "verifiable-audit"]
+
+    broken = dict(card)
+    broken["skills"] = [{"id": "s1", "name": "S1", "description": "Missing tags"}]
+    bad_res = validate_a2a_agent_card(broken)
+    assert bad_res["valid"] is False
+    assert "SKILL_0_MISSING_OR_EMPTY_TAGS" in bad_res["errors"]
