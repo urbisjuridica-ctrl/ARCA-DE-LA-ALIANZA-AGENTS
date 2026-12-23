@@ -50,6 +50,8 @@ def to_aer1_draft26_receipt(
     provenance_class: str = "LOGGED BY AGENT",
     verification_status: str = "not checked",
     conflict_diagnostic: str | None = None,
+    anchors: list | None = None,
+    receipt_url: str | None = None,
 ) -> dict:
     import base64, hashlib, json, uuid
     from datetime import datetime, timezone
@@ -81,11 +83,29 @@ def to_aer1_draft26_receipt(
     }
     if conflict_diagnostic:
         rec["diagnostic"] = conflict_diagnostic
+    if anchors is not None:
+        if not isinstance(anchors, list) or not anchors or not all(
+            isinstance(a, dict) and isinstance(a.get("type"), str) and a["type"].strip()
+            and isinstance(a.get("digest"), str) and a["digest"].startswith("sha256:") and len(a["digest"]) == 71
+            for a in anchors
+        ):
+            raise ValueError("INVALID_ANCHORS_FORMAT")
+        rec["anchors"] = [dict(a) for a in anchors]
+    if receipt_url is not None:
+        if not isinstance(receipt_url, str) or not receipt_url.startswith("https://"):
+            raise ValueError("INVALID_RECEIPT_URL")
+        rec["receipt_url"] = receipt_url
     return rec
 
 AER1_SECTION6_OUTCOMES = {"verified", "verification failed", "rejected with a reason", "not checked", "absent"}
 
-def verify_aer1_draft26_receipt(receipt: Dict[str, Any], *, expected_id: str | None = None) -> Dict[str, Any]:
+def verify_aer1_draft26_receipt(
+    receipt: Dict[str, Any],
+    *,
+    expected_id: str | None = None,
+    expected_receipt_url: str | None = None,
+    trusted_anchor_digests: set | None = None,
+) -> Dict[str, Any]:
     import base64, hashlib, json, re
     from datetime import datetime
     def _fail(reason: str) -> Dict[str, Any]:
@@ -131,4 +151,24 @@ def verify_aer1_draft26_receipt(receipt: Dict[str, Any], *, expected_id: str | N
     meta_h = f"sha256:{hashlib.sha256(meta).hexdigest()}"
     if receipt.get("metadata_hash") != meta_h:
         return _fail("METADATA_HASH_MISMATCH")
-    return {"structural_verdict": "pass", "reason": "AER1_DRAFT26_SECTION6_PASS", "decoded_byte_length": len(raw), "metadata_byte_length": len(meta), "output_hash": out_h, "metadata_hash": meta_h, "producer_verification_status": receipt["verification_status"], "id_verdict": "verified" if (expected_id and rid == expected_id) else "unverified", "anchors": "absent", "authorship_or_completion_established": False}
+    if expected_id and rid != expected_id:
+        return _fail("EXPECTED_ID_MISMATCH")
+    r_url = receipt.get("receipt_url")
+    if r_url is not None and (not isinstance(r_url, str) or not r_url.startswith("https://")):
+        return _fail("INVALID_RECEIPT_URL")
+    if expected_receipt_url and r_url != expected_receipt_url:
+        return _fail("EXPECTED_RECEIPT_URL_MISMATCH")
+    anchors_status = "absent"
+    raw_anchors = receipt.get("anchors")
+    if raw_anchors is not None:
+        if not isinstance(raw_anchors, list) or not raw_anchors or not all(
+            isinstance(a, dict) and isinstance(a.get("type"), str) and a["type"].strip()
+            and isinstance(a.get("digest"), str) and re.fullmatch(r"sha256:[0-9a-f]{64}", a["digest"])
+            for a in raw_anchors
+        ):
+            return _fail("INVALID_ANCHOR_FORMAT")
+        anchors_status = "present"
+        if trusted_anchor_digests and any(a["digest"] in trusted_anchor_digests for a in raw_anchors):
+            anchors_status = "verified"
+    id_ok = (expected_id and rid == expected_id) or (expected_receipt_url and r_url == expected_receipt_url)
+    return {"structural_verdict": "pass", "reason": "AER1_DRAFT26_SECTION6_PASS", "decoded_byte_length": len(raw), "metadata_byte_length": len(meta), "output_hash": out_h, "metadata_hash": meta_h, "producer_verification_status": receipt["verification_status"], "id_verdict": "verified" if id_ok else "unverified", "anchors": anchors_status, "authorship_or_completion_established": False}

@@ -427,3 +427,32 @@ def test_cli_and_standalone_aer1_verifier():
     assert ok["structural_verdict"] == "pass"
     tampered = dict(rec, output_hash="sha256:" + "0" * 64)
     assert verify_aer1_standalone(tampered)["structural_verdict"] == "fail"
+
+def test_aer1_draft26_verifiable_anchors_and_receipt_url():
+    anchor_digest = "sha256:" + "a" * 64
+    url = "https://example.org"
+    rec = to_aer1_draft26_receipt(
+        b'{"case":"anchor-01","decision":"allow"}',
+        tool_name="anchor_test",
+        tool_version="3.0.7",
+        tool_scope="anchored-audit",
+        provenance_class="LOGGED BY AGENT",
+        anchors=[{"type": "witness_ledger", "digest": anchor_digest}],
+        receipt_url=url,
+    )
+    res_present = verify_aer1_draft26_receipt(rec)
+    assert res_present["structural_verdict"] == "pass"
+    assert res_present["anchors"] == "present"
+    assert res_present["id_verdict"] == "unverified"
+
+    res_verified = verify_aer1_draft26_receipt(
+        rec,
+        expected_receipt_url=url,
+        trusted_anchor_digests={anchor_digest},
+    )
+    assert res_verified["structural_verdict"] == "pass"
+    assert res_verified["anchors"] == "verified"
+    assert res_verified["id_verdict"] == "verified"
+
+    bad_rec = dict(rec, anchors=[{"type": "witness_ledger", "digest": "sha256:invalid"}])
+    assert verify_aer1_draft26_receipt(bad_rec)["structural_verdict"] == "fail"
