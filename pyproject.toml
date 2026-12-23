@@ -36,6 +36,7 @@ Issues = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/issues
 [project.scripts]
 hekt-verify = "hekt_nova.cli:main"
 hekt-a2a-server = "hekt_nova.a2a_server:main"
+hekt-verify-receipt = "hekt_nova.receipt_verifier:main"
 
 [tool.setuptools]
 packages = ["hekt_nova"]

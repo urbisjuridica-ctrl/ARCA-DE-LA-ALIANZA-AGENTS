@@ -102,3 +102,28 @@ def verify_signed_hekt_and_aer1(
         "aer1_metadata_hash": aer1_receipt["metadata_hash"],
         "aer1_structural_verdict": "pass",
     }
+
+def main(argv=None) -> int:
+    import argparse, json
+    from pathlib import Path
+    p = argparse.ArgumentParser(prog="hekt-verify-receipt")
+    p.add_argument("--envelope")
+    p.add_argument("--pubkey")
+    p.add_argument("--receipt")
+    p.add_argument("--self-test", action="store_true")
+    a = p.parse_args(argv)
+    if a.self_test:
+        from hekt_nova.agent_runtime import SignedAgentEmitter
+        from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
+        em = SignedAgentEmitter("hekt_cli_selftest", key_id="cli-k1", audience="cli-selftest")
+        body = '{"case":"cli-selftest-01","decision":"block"}'
+        s = em.emit_verified("AUD", "VERIFY_TRACE", {"case": "cli-selftest-01"}, body=body)
+        r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="hekt_cli_selftest", tool_version="3.0.7", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT")
+        res = verify_signed_hekt_and_aer1(s["message"], em.public_key_hex, r)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("verified") is True else 1
+    if not (a.envelope and a.pubkey and a.receipt):
+        p.error("require --envelope, --pubkey, and --receipt (or --self-test)")
+    res = verify_signed_hekt_and_aer1(Path(a.envelope).read_text("utf-8"), a.pubkey.strip(), json.loads(Path(a.receipt).read_text("utf-8")))
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("verified") is True else 1

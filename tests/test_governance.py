@@ -411,3 +411,19 @@ def test_parse_a2a_challenge_fail_closed_prevents_prefix_doubling():
     res_conf = parse_a2a_challenge(conflict)
     assert res_conf["valid"] is False
     assert res_conf["reason"] == "AMBIGUOUS_MULTIPLE_CHALLENGES"
+
+def test_cli_and_standalone_aer1_verifier():
+    from hekt_nova.receipt_verifier import main as cli_main
+    from tools.standalone_aer1_verifier import verify_aer1_standalone
+    assert cli_main(["--self-test"]) == 0
+    rec = to_aer1_draft26_receipt(
+        b'{"case":"standalone-01","decision":"block"}',
+        tool_name="standalone_test",
+        tool_version="3.0.7",
+        tool_scope="offline",
+        provenance_class="LOGGED BY AGENT",
+    )
+    ok = verify_aer1_standalone(rec)
+    assert ok["structural_verdict"] == "pass"
+    tampered = dict(rec, output_hash="sha256:" + "0" * 64)
+    assert verify_aer1_standalone(tampered)["structural_verdict"] == "fail"
