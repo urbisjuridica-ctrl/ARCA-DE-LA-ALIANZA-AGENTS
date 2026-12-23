@@ -1,0 +1,7 @@
+name = "hekt-nova-phase3-sandbox"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+WINDOW_START_UTC = "2026-12-22T13:30:00Z"
+WINDOW_END_UTC = "2026-12-25T23:59:59Z"

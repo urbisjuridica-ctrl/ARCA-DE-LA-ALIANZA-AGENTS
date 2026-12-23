@@ -5,7 +5,7 @@ from hekt_nova.hekt_external_verifier import verify_message, canonicalize_text_b
 from hekt_nova.__version__ import __version__
 
 HEKT_A2A_MIME = "application/hekt-nova"
-HEKT_A2A_EXTENSION_URI = "https://github.com"
+HEKT_A2A_EXTENSION_URI = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/blob/main/docs/A2A_EXTENSION_SPEC.md"
 
 def compute_agent_card_sha256(agent_card: Dict[str, Any]) -> str:
     """Calcula el digest SHA-256 canónico de una AgentCard A2A (/.well-known/agent.json)."""

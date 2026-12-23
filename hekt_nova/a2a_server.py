@@ -4,6 +4,17 @@ from typing import Any, Dict, Optional
 from hekt_nova.a2a_bridge import build_a2a_agent_card, wrap_hekt_a2a_part, verify_a2a_message
 from hekt_nova.agent_runtime import SignedAgentEmitter
 
+def hekt_reason_to_jsonrpc_code(reason: str) -> tuple[int, str]:
+    r = (reason or "").upper()
+    if "REPLAY" in r or "NONCE_REUSED" in r:
+        return (-32051, "HEKT_REPLAY_NONCE_REUSED")
+    if "NONCE_STORE" in r or "UNAVAILABLE" in r:
+        return (-32054, "HEKT_NONCE_STORE_UNAVAILABLE")
+    if "UNKNOWN_KEY" in r or "REVOKED" in r or "UNTRUSTED" in r:
+        return (-32053, "HEKT_KEY_UNTRUSTED_OR_REVOKED")
+    return (-32052, "HEKT_INVALID_SIGNATURE")
+
+
 class HektA2AServer:
     """Servidor HTTP A2A ligero con verificación fail-closed HEKT-NOVA v3.0.4 y respuesta firmada."""
 
@@ -89,19 +100,12 @@ class HektA2AServer:
 
         return ThreadingHTTPServer((self.host, self.port), Handler)
 
-if __name__ == "__main__":
+def main() -> None:
     srv = HektA2AServer()
     httpd = srv.make_httpd()
     print(f"HEKT-NOVA A2A Server listening on http://{srv.host}:{srv.port} (/.well-known/agent.json & /a2a)")
     httpd.serve_forever()
 
 
-def hekt_reason_to_jsonrpc_code(reason: str) -> tuple[int, str]:
-    r = (reason or "").upper()
-    if "REPLAY" in r or "NONCE_REUSED" in r:
-        return (-32051, "HEKT_REPLAY_NONCE_REUSED")
-    if "NONCE_STORE" in r or "UNAVAILABLE" in r:
-        return (-32054, "HEKT_NONCE_STORE_UNAVAILABLE")
-    if "UNKNOWN_KEY" in r or "REVOKED" in r or "UNTRUSTED" in r:
-        return (-32053, "HEKT_KEY_UNTRUSTED_OR_REVOKED")
-    return (-32052, "HEKT_INVALID_SIGNATURE")
+if __name__ == "__main__":
+    main()

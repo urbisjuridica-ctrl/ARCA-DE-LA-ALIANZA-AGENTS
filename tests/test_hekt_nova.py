@@ -142,7 +142,7 @@ def test_a2a_bridge_extension():
     from hekt_nova.agent_runtime import SignedAgentEmitter
     card = build_a2a_agent_card("Evangelista-ARCA", "Audited A2A Agent", "https://arca.example")
     ext = next(iter(card["capabilities"]["extensions"]))
-    assert ext["params"]["version"] == "3.0.7" and ext["params"]["mime_type"] == HEKT_A2A_MIME
+    assert ext["params"]["version"] == "3.0.9" and ext["params"]["mime_type"] == HEKT_A2A_MIME
     em = SignedAgentEmitter(agent_name="evangelista_v1", key_id="arca-a2a-k1", audience="a2a-prod")
     signed = em.emit_verified("AUD", "ATTEST_ARTIFACT", {"task": "payroll_q3"}, body="variance=4.2%")
     msg = wrap_hekt_a2a_part(signed["message"], human_summary="Payroll Q3 audit attested.")
@@ -783,7 +783,7 @@ def test_sidecar_proxy_shadow_audit_mode(tmp_path):
 
         audit = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{px.server_address[1]}/audit/aer1", timeout=5).read().decode())
         assert audit["count"] == 2
-        assert audit["receipts"][1]["verification_status"] == "failed"
+        assert audit["receipts"][1]["verification_status"] == "verification failed"
     finally:
         px.shutdown()
         up.shutdown()

@@ -9,8 +9,8 @@ HEKT_TO_AER1_STATUS = {
     "INCONCLUSIVE": "not checked",
     "NOT_CHECKED": "not checked",
     "MATCH": "verified",
-    "MISMATCH": "failed",
-    "REJECTED": "rejected",
+    "MISMATCH": "verification failed",
+    "REJECTED": "rejected with a reason",
     "CONFLICT": "verification failed",
     "LEDGER_ANOMALY": "verification failed",
 }
@@ -18,8 +18,8 @@ HEKT_TO_AER1_STATUS = {
 AER1_TO_HEKT_VERDICT = {
     "not checked": "INCONCLUSIVE",
     "verified": "MATCH",
-    "failed": "MISMATCH",
-    "rejected": "REJECTED",
+    "verification failed": "MISMATCH", "failed": "MISMATCH",
+    "rejected with a reason": "REJECTED", "rejected": "REJECTED",
 }
 
 def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -45,7 +45,7 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
 def to_aer1_draft26_receipt(
     raw_output_bytes: bytes,
     tool_name: str = "hekt_nova_verifier",
-    tool_version: str = "3.0.7",
+    tool_version: str = "3.0.9",
     tool_scope: str = "deterministic-audit",
     provenance_class: str = "LOGGED BY AGENT",
     verification_status: str = "not checked",

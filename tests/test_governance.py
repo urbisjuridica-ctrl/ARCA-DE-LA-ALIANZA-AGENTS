@@ -343,21 +343,21 @@ from hekt_nova.receipt_verifier import verify_signed_hekt_and_aer1
 def test_end_to_end_ed25519_and_aer1_self_contained_vector():
     emitter = SignedAgentEmitter("hekt_external_auditor", key_id="audit-k1", audience="interop-test")
     canonical_payload = '{"case":"interop-vector-01","decision":"block","reason":"audit_independence"}'
-    signed = emitter.emit_verified(
-        "AUD",
-        "VERIFY_TRACE",
-        {"case": "interop-vector-01"},
-        body=canonical_payload,
-    )
-    assert signed["status"] == "VALID"
-
     receipt = to_aer1_draft26_receipt(
         canonical_payload.encode("utf-8"),
         tool_name="hekt_external_auditor",
-        tool_version="3.0.7",
+        tool_version="3.0.9",
         tool_scope="interop-vector",
         provenance_class="LOGGED BY AGENT",
+        verification_status="verified",
     )
+    signed = emitter.emit_verified(
+        "AUD",
+        "VERIFY_TRACE",
+        {"case": "interop-vector-01", "aer1_metadata_hash": receipt["metadata_hash"]},
+        body=canonical_payload,
+    )
+    assert signed["status"] == "VALID"
 
     ok = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt)
     assert ok["verified"] is True
@@ -456,3 +456,30 @@ def test_aer1_draft26_verifiable_anchors_and_receipt_url():
 
     bad_rec = dict(rec, anchors=[{"type": "witness_ledger", "digest": "sha256:invalid"}])
     assert verify_aer1_draft26_receipt(bad_rec)["structural_verdict"] == "fail"
+
+def test_v309_security_audit_hardening_negative_cases():
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_signed_hekt_and_aer1
+    from hekt_nova.a2a_server import HektA2AServer, main as a2a_main
+    from hekt_nova.aer1_adapter import ledger_row_to_aer1_receipt
+    from tools.standalone_aer1_verifier import verify_aer1_standalone
+
+    assert callable(a2a_main)
+    em = SignedAgentEmitter("auditor_v309", key_id="k309", audience="audit-prod")
+    body = '{"tool":"auditoría","result":"ok"}'
+    forged = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditoría", provenance_class="EXECUTED BY TRUSTED AUDITOR", verification_status="verified")
+    signed_unbound = em.emit_verified("AUD", "VERIFY_TRACE", {"case": "unbound"}, body=body)
+    assert verify_signed_hekt_and_aer1(signed_unbound["message"], em.public_key_hex, forged)["verified"] is False
+
+    failed_rec = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditoría", verification_status="verification failed")
+    signed_failed = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_metadata_hash": failed_rec["metadata_hash"]}, body=body)
+    res_fail = verify_signed_hekt_and_aer1(signed_failed["message"], em.public_key_hex, failed_rec)
+    assert res_fail["verified"] is False and res_fail["aer1_structural_verdict"] == "pass"
+
+    assert verify_aer1_standalone(failed_rec)["structural_verdict"] == "pass"
+    assert ledger_row_to_aer1_receipt({"verdict": "MISMATCH"})["verification_status"] == "verification failed"
+    assert ledger_row_to_aer1_receipt({"verdict": "REJECTED"})["verification_status"] == "rejected with a reason"
+
+    srv = HektA2AServer()
+    bad_rpc = srv.handle_rpc({"jsonrpc": "2.0", "id": "1", "method": "tasks/send", "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "[H::AUD] tampered -> emit=X"}]}}})
+    assert "error" in bad_rpc and bad_rpc["error"]["code"] == -32052

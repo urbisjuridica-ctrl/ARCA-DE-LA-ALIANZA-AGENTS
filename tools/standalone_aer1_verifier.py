@@ -17,7 +17,7 @@ def verify_aer1_standalone(r):
     oh = f"sha256:{hashlib.sha256(raw).hexdigest()}"
     if oh != r["output_hash"]:
         return {"structural_verdict": "fail", "reason": "OUTPUT_HASH_MISMATCH"}
-    meta = json.dumps({k: r[k] for k in ("created_at","id","output_hash","provenance_class","receipt_schema_version","tool")}, sort_keys=True, separators=(",",":"), ensure_ascii=False).encode("utf-8")
+    meta = json.dumps({k: r[k] for k in ("created_at","id","output_hash","provenance_class","receipt_schema_version","tool")}, sort_keys=True, separators=(",",":"), ensure_ascii=True).encode("utf-8")
     mh = f"sha256:{hashlib.sha256(meta).hexdigest()}"
     if mh != r["metadata_hash"]:
         return {"structural_verdict": "fail", "reason": "METADATA_HASH_MISMATCH"}
