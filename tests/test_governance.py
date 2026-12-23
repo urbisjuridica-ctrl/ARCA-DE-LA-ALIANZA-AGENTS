@@ -1,3 +1,4 @@
+from hekt_nova.receipt_verifier import compute_aer1_receipt_sha256
 import base64, hashlib, json
 from hekt_nova.governance import POLICY_REVISION, evaluate_governance, evaluate_governance_with_receipt
 
@@ -354,7 +355,7 @@ def test_end_to_end_ed25519_and_aer1_self_contained_vector():
     signed = emitter.emit_verified(
         "AUD",
         "VERIFY_TRACE",
-        {"case": "interop-vector-01", "aer1_metadata_hash": receipt["metadata_hash"]},
+        {"case": "interop-vector-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"},
         body=canonical_payload,
     )
     assert signed["status"] == "VALID"
@@ -472,7 +473,7 @@ def test_v309_security_audit_hardening_negative_cases():
     assert verify_signed_hekt_and_aer1(signed_unbound["message"], em.public_key_hex, forged)["verified"] is False
 
     failed_rec = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditoría", verification_status="verification failed")
-    signed_failed = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_metadata_hash": failed_rec["metadata_hash"]}, body=body)
+    signed_failed = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(failed_rec)}"}, body=body)
     res_fail = verify_signed_hekt_and_aer1(signed_failed["message"], em.public_key_hex, failed_rec)
     assert res_fail["verified"] is False and res_fail["aer1_structural_verdict"] == "pass"
 
@@ -483,3 +484,17 @@ def test_v309_security_audit_hardening_negative_cases():
     srv = HektA2AServer()
     bad_rpc = srv.handle_rpc({"jsonrpc": "2.0", "id": "1", "method": "tasks/send", "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "[H::AUD] tampered -> emit=X"}]}}})
     assert "error" in bad_rpc and bad_rpc["error"]["code"] == -32052
+
+def test_v3010_rejects_post_sign_status_mutation_and_same_id_forgery():
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_signed_hekt_and_aer1, compute_aer1_receipt_sha256
+    em = SignedAgentEmitter("auditor_v3010", key_id="k3010", audience="audit-prod")
+    body = '{"case":"tamper-test","decision":"block"}'
+    rec_f = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verification failed")
+    s_f = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec_f)}"}, body=body)
+    assert verify_signed_hekt_and_aer1(s_f["message"], em.public_key_hex, dict(rec_f, verification_status="verified"))["reason"] == "AER1_RECEIPT_SHA256_MISMATCH"
+    rec_o = to_aer1_draft26_receipt(body.encode("utf-8"), provenance_class="LOGGED BY AGENT", verification_status="verified")
+    s_id = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_id": rec_o["id"]}, body=body)
+    assert verify_signed_hekt_and_aer1(s_id["message"], em.public_key_hex, rec_o)["reason"] == "MISSING_SIGNED_AER1_RECEIPT_SHA256"
+    forged = dict(rec_o, provenance_class="EXECUTED BY TRUSTED AUDITOR")
+    assert verify_signed_hekt_and_aer1(s_id["message"], em.public_key_hex, forged)["verified"] is False
