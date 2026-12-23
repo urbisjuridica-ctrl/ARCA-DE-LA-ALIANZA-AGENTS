@@ -265,3 +265,65 @@ def verify_a2a_handoff(
         "request_hash": request_hash,
         "result_hash": result_hash,
     }
+
+import re as _re
+
+_STRICT_CHALLENGE_TOKEN_RE = _re.compile(r"^[A-Za-z0-9._-]{6,128}$")
+_EXPLICIT_TEXT_CHALLENGE_RE = _re.compile(r"(?:^|[\s;,(])challenge\s*[:=]\s*([A-Za-z0-9._-]{6,128})(?=$|[\s;,)])")
+
+def parse_a2a_challenge(
+    message: Dict[str, Any],
+    *,
+    max_text_bytes: int = 2048,
+) -> Dict[str, Any]:
+    """
+    Extrae de forma cerrada (fail-closed) un token de reto A2A desde `params.message`:
+      1. Prioriza `DataPart` estructurado (`kind == 'data'`, `data.challenge` cumpliendo `^[A-Za-z0-9._-]{6,128}$`).
+      2. En `TextPart` (`kind == 'text'`), exige clave explícita `challenge:<token>` o `challenge=<token>`
+         con token sin dos puntos (`:`), evitando capturar prefijos externos como `ARIA-HELLO:<token>`.
+      3. Rechaza mensajes vacíos, ambiguos (múltiples retos distintos) o sin contrato explícito (`-32602`).
+    """
+    if not isinstance(message, dict):
+        return {"valid": False, "reason": "INVALID_MESSAGE_OBJECT", "error_code": -32602}
+
+    parts = message.get("parts")
+    if not isinstance(parts, list) or not parts:
+        return {"valid": False, "reason": "EMPTY_MESSAGE_PARTS", "error_code": -32602}
+
+    found_tokens: List[str] = []
+    source = "none"
+
+    for p in parts:
+        if not isinstance(p, dict):
+            continue
+        kind = p.get("kind")
+        if kind == "data" and isinstance(p.get("data"), dict):
+            raw_ch = p["data"].get("challenge")
+            if raw_ch is not None:
+                if not isinstance(raw_ch, str) or not _STRICT_CHALLENGE_TOKEN_RE.match(raw_ch):
+                    return {"valid": False, "reason": "INVALID_DATA_CHALLENGE_FORMAT", "error_code": -32602}
+                found_tokens.append(raw_ch)
+                source = "data_part"
+        elif kind == "text" and isinstance(p.get("text"), str):
+            txt = p["text"]
+            if len(txt.encode("utf-8")) > max_text_bytes:
+                return {"valid": False, "reason": "TEXT_PART_EXCEEDS_MAX_BYTES", "error_code": -32602}
+            matches = _EXPLICIT_TEXT_CHALLENGE_RE.findall(txt)
+            if matches:
+                found_tokens.extend(matches)
+                if source == "none":
+                    source = "text_part"
+
+    unique_tokens = list(dict.fromkeys(found_tokens))
+    if not unique_tokens:
+        return {"valid": False, "reason": "MISSING_EXPLICIT_CHALLENGE", "error_code": -32602}
+    if len(unique_tokens) > 1:
+        return {"valid": False, "reason": "AMBIGUOUS_MULTIPLE_CHALLENGES", "error_code": -32602}
+
+    return {
+        "valid": True,
+        "reason": "CHALLENGE_EXTRACTED",
+        "error_code": 0,
+        "challenge": unique_tokens[0],
+        "source": source,
+    }

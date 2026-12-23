@@ -369,3 +369,45 @@ def test_end_to_end_ed25519_and_aer1_self_contained_vector():
     bad = verify_signed_hekt_and_aer1(tampered_msg, emitter.public_key_hex, receipt)
     assert bad["verified"] is False
     assert bad["reason"] == "HEADER_PAYLOAD_SHA256_MISMATCH"
+
+from hekt_nova.a2a_bridge import parse_a2a_challenge
+
+def test_parse_a2a_challenge_fail_closed_prevents_prefix_doubling():
+    # 1. Ambiguous external prefix without explicit `challenge:` key must fail closed
+    ambiguous = {
+        "role": "user",
+        "parts": [{"kind": "text", "text": "ARIA-HELLO:tok-987654; stateless ACK only"}],
+    }
+    res_amb = parse_a2a_challenge(ambiguous)
+    assert res_amb["valid"] is False
+    assert res_amb["reason"] == "MISSING_EXPLICIT_CHALLENGE"
+    assert res_amb["error_code"] == -32602
+
+    # 2. Explicit `challenge:<token>` inside prose extracts clean token without prefix
+    explicit_text = {
+        "role": "user",
+        "parts": [{"kind": "text", "text": "Hello; challenge:tok-987654; stateless ACK only"}],
+    }
+    res_txt = parse_a2a_challenge(explicit_text)
+    assert res_txt["valid"] is True
+    assert res_txt["challenge"] == "tok-987654"
+    assert res_txt["source"] == "text_part"
+
+    # 3. Structured DataPart `challenge` extracts cleanly
+    structured = {
+        "role": "user",
+        "parts": [{"kind": "data", "data": {"challenge": "tok_structured_01"}}],
+    }
+    res_data = parse_a2a_challenge(structured)
+    assert res_data["valid"] is True
+    assert res_data["challenge"] == "tok_structured_01"
+    assert res_data["source"] == "data_part"
+
+    # 4. Multiple conflicting challenges fail closed
+    conflict = {
+        "role": "user",
+        "parts": [{"kind": "text", "text": "challenge:tok-111111 challenge:tok-222222"}],
+    }
+    res_conf = parse_a2a_challenge(conflict)
+    assert res_conf["valid"] is False
+    assert res_conf["reason"] == "AMBIGUOUS_MULTIPLE_CHALLENGES"
