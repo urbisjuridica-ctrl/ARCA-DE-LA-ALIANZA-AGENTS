@@ -14,6 +14,9 @@ _AUD_RE = re.compile(r"\baud=([^\s|]+)")
 _TS_RE = re.compile(r"\bts=(\d+)")
 _NONCE_RE = re.compile(r"\bnonce=([^\s|]+)")
 _EMIT_RE = re.compile(r"->\s*emit=([A-Z0-9_]+)\s*$")
+_PROD_HDR_SHA_RE = re.compile(r"\bproducer_header_sha256=(?:sha256:)?([0-9a-fA-F]{64})\b")
+_TASK_ID_RE = re.compile(r"\btask_id=([^\s|]+)")
+_APPROVED_ACT_RE = re.compile(r"\bapproved_action=([A-Z0-9_]+)\b")
 
 def compute_aer1_receipt_sha256(receipt: Dict[str, Any]) -> str:
     canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
@@ -95,6 +98,18 @@ def verify_dual_signed_hekt_and_aer1(
     emit_m = _EMIT_RE.search(v_res["unsigned_hdr"])
     if "[H::AUD]" not in v_res["unsigned_hdr"] or not emit_m or emit_m.group(1) != "VERIFY_TRACE":
         return {"verified": False, "execution_permitted": False, "reason": "VERIFIER_EMIT_ACTION_INVALID"}
+    prod_emit_m = _EMIT_RE.search(p_res["unsigned_hdr"])
+    prod_action = prod_emit_m.group(1) if prod_emit_m else ""
+    actual_prod_hdr_sha = hashlib.sha256(p_res["hdr"].encode("utf-8")).hexdigest()
+    ph_m = _PROD_HDR_SHA_RE.search(v_res["unsigned_hdr"])
+    if not ph_m or ph_m.group(1).lower() != actual_prod_hdr_sha:
+        return {"verified": False, "execution_permitted": False, "reason": "PRODUCER_HEADER_SHA256_MISMATCH"}
+    pt_m, vt_m = _TASK_ID_RE.search(p_res["unsigned_hdr"]), _TASK_ID_RE.search(v_res["unsigned_hdr"])
+    if not pt_m or not vt_m or pt_m.group(1) != vt_m.group(1):
+        return {"verified": False, "execution_permitted": False, "reason": "TASK_ID_BINDING_MISMATCH"}
+    aa_m = _APPROVED_ACT_RE.search(v_res["unsigned_hdr"])
+    if not aa_m or not prod_action or aa_m.group(1) != prod_action:
+        return {"verified": False, "execution_permitted": False, "reason": "APPROVED_ACTION_MISMATCH"}
     aer1_check = verify_aer1_draft26_receipt(aer1_receipt)
     if aer1_check.get("structural_verdict") != "pass":
         return {"verified": False, "execution_permitted": False, "aer1_structural_verdict": "fail", "reason": f"AER1_INVALID:{aer1_check.get('reason')}"}
@@ -109,7 +124,7 @@ def verify_dual_signed_hekt_and_aer1(
     outcome = aer1_receipt["verification_status"]
     if outcome != "verified":
         return {"verified": False, "execution_permitted": False, "aer1_structural_verdict": "pass", "aer1_verification_status": outcome, "reason": f"AER1_OUTCOME_NOT_VERIFIED:{outcome}"}
-    return {"verified": True, "execution_permitted": live_ready, "audit_mode": "live_replay_checked" if live_ready else "historical_offline_stateless", "reason": "DUAL_SIGNED_CLAIM_AND_CHECK_VERIFIED", "aer1_structural_verdict": "pass", "aer1_verification_status": outcome, "payload_sha256": f"sha256:{rec_body_sha}", "aer1_receipt_sha256": f"sha256:{actual_rec_sha}"}
+    return {"verified": True, "execution_permitted": live_ready, "approved_action": prod_action, "task_id": pt_m.group(1), "producer_header_sha256": f"sha256:{actual_prod_hdr_sha}", "audit_mode": "live_replay_checked" if live_ready else "historical_offline_stateless", "reason": "DUAL_SIGNED_CLAIM_AND_CHECK_VERIFIED", "aer1_structural_verdict": "pass", "aer1_verification_status": outcome, "payload_sha256": f"sha256:{rec_body_sha}", "aer1_receipt_sha256": f"sha256:{actual_rec_sha}"}
 
 def verify_signed_hekt_and_aer1(
     signed_hekt_message: str,
@@ -169,8 +184,9 @@ def main(argv=None) -> int:
         body = '{"case":"cli-selftest-01","decision":"block"}'
         r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditor_selftest", tool_version="3.1.1", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT", verification_status="verified")
         r_sha = f"sha256:{compute_aer1_receipt_sha256(r)}"
-        s_prod = prod.emit_verified("EPI", "CLAIM_RESULT", {"case": "cli-selftest-01"}, body=body)
-        s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"case": "cli-selftest-01", "aer1_receipt_sha256": r_sha}, body=body)
+        s_prod = prod.emit_verified("EPI", "CLAIM_RESULT", {"task_id": "cli-selftest-01"}, body=body)
+        p_hdr_sha = f"sha256:{hashlib.sha256(s_prod['message'].splitlines()[0].encode('utf-8')).hexdigest()}"
+        s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "cli-selftest-01", "approved_action": "CLAIM_RESULT", "producer_header_sha256": p_hdr_sha, "aer1_receipt_sha256": r_sha}, body=body)
         db = SqliteNonceStore(str(Path(tempfile.mkdtemp()) / "selftest.sqlite3"), retention_seconds=1800)
         res = verify_dual_signed_hekt_and_aer1(s_prod["message"], prod.public_key_hex, s_aud["message"], aud.public_key_hex, r, trusted_verifier_keys={aud.public_key_hex}, expected_audience="cli-selftest", max_age_seconds=300, nonce_store=db)
         print(json.dumps(res, indent=2))

@@ -1,4 +1,4 @@
-name: HEKT-NOVA v3.1.1 CI
+name: HEKT-NOVA v3.1.2 CI
 on: [push, pull_request]
 jobs:
   verify:

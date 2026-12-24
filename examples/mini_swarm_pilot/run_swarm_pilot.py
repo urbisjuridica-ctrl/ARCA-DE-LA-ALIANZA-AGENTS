@@ -16,13 +16,15 @@ def ask_ollama(model: str, prompt: str) -> str:
 def run_auditor_subprocess(artifact_file: Path, vault_dir: Path) -> None:
     data = json.loads(artifact_file.read_text("utf-8"))
     payload = json.loads(data["body"])
-    target = Path(payload.get("artifact", ""))
-    actual_digest = hashlib.sha256(target.read_bytes()).hexdigest() if target.is_file() else "MISSING"
-    verified_ok = actual_digest == payload.get("claimed_sha256")
+    schema_ok = isinstance(payload, dict) and set(payload.keys()) == {"artifact", "claimed_sha256"} and all(isinstance(v, str) for v in payload.values())
+    target = Path(payload["artifact"]) if schema_ok else Path("")
+    actual_digest = hashlib.sha256(target.read_bytes()).hexdigest() if (schema_ok and target.is_file()) else "MISSING"
+    verified_ok = schema_ok and actual_digest == payload["claimed_sha256"]
     import os; os.environ["HEKT_PRIVATE_KEY_FILE"] = str(vault_dir / "auditor.key")
     auditor = SignedAgentEmitter("auditor-node", key_id="auditor-k2", audience="swarm-pilot")
-    rec = to_aer1_draft26_receipt(data["body"].encode("utf-8"), tool_name="auditor-node", tool_version="3.1.1", tool_scope="independent-fs-digest-check", provenance_class="LOGGED BY AGENT", verification_status="verified" if verified_ok else "rejected with a reason", conflict_diagnostic=None if verified_ok else "ARTIFACT_SHA256_EVIDENCE_MISMATCH")
-    aud_msg = auditor.emit_verified("AUD", "VERIFY_TRACE" if verified_ok else "REJECT_ACTION", {"task_id": "T-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=data["body"])["message"]
+    rec = to_aer1_draft26_receipt(data["body"].encode("utf-8"), tool_name="auditor-node", tool_version="3.1.2", tool_scope="strict-schema-fs-digest-check", provenance_class="LOGGED BY AGENT", verification_status="verified" if verified_ok else "rejected with a reason", conflict_diagnostic=None if verified_ok else "SCHEMA_OR_SHA256_MISMATCH")
+    p_hdr_sha = f"sha256:{hashlib.sha256(data['claim_msg'].splitlines()[0].encode('utf-8')).hexdigest()}"
+    aud_msg = auditor.emit_verified("AUD", "VERIFY_TRACE" if verified_ok else "REJECT_ACTION", {"task_id": "T-01", "approved_action": "CLAIM_ARTIFACT_DIGEST", "producer_header_sha256": p_hdr_sha, "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=data["body"])["message"]
     (vault_dir / "auditor_verdict.json").write_text(json.dumps({"auditor_msg": aud_msg, "receipt": rec}), "utf-8")
 
 def run_pilot(ollama_model: str | None = None, simulate_unsafe: bool = False) -> None:

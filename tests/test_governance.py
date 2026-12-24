@@ -355,15 +355,17 @@ def test_end_to_end_ed25519_and_aer1_self_contained_vector():
     signed = emitter.emit_verified(
         "AUD",
         "VERIFY_TRACE",
-        {"case": "interop-vector-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"},
+        {"task_id": "interop-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"},
         body=canonical_payload,
     )
     assert signed["status"] == "VALID"
 
     ok = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt, allow_stateless_historical_audit=True)
     assert ok["verified"] is False and ok["reason"] == "SELF_CERTIFICATION_FORBIDDEN"
+    import hashlib
     aud2 = SignedAgentEmitter("aud2", key_id="a2", audience="interop-test")
-    s2 = aud2.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"}, body=canonical_payload)
+    p_sha_1 = f"sha256:{hashlib.sha256(signed['message'].splitlines()[0].encode('utf-8')).hexdigest()}"
+    s2 = aud2.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "interop-01", "approved_action": "VERIFY_TRACE", "producer_header_sha256": p_sha_1, "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"}, body=canonical_payload)
     ok2 = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt, verifier_check_message=s2["message"], verifier_pub_key_hex=aud2.public_key_hex, trusted_verifier_keys={aud2.public_key_hex}, allow_stateless_historical_audit=True)
     assert ok2["verified"] is True and ok2["payload_sha256"] == receipt["output_hash"]
 
@@ -508,12 +510,13 @@ def test_v3011_nonce_retention_scales_with_max_age_and_never_expires_when_omitte
     em = SignedAgentEmitter("auditor_v3011", key_id="k3011", audience="audit-prod")
     body = '{"case":"retention-test","decision":"allow"}'
     rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
-    s = em.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
+    s = em.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "ret-01", "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
     env_p, rec_p, db_p = tmp_path / "e.txt", tmp_path / "r.json", tmp_path / "n.sqlite3"
     env_p.write_text(s["message"], "utf-8")
     rec_p.write_text(json.dumps(rec), "utf-8")
     aud = SignedAgentEmitter("auditor_v3011_check", key_id="a3011", audience="audit-prod")
-    s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
+    import hashlib; p_sha_r = f"sha256:{hashlib.sha256(s['message'].splitlines()[0].encode('utf-8')).hexdigest()}"
+    s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "ret-01", "approved_action": "VERIFY_TRACE", "producer_header_sha256": p_sha_r, "aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
     aud_p = tmp_path / "a.txt"
     aud_p.write_text(s_aud["message"], "utf-8")
     assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--verifier-envelope", str(aud_p), "--verifier-pubkey", aud.public_key_hex, "--trusted-verifier-pubkey", aud.public_key_hex, "--receipt", str(rec_p), "--audience", "audit-prod", "--max-age", "86400", "--nonce-db", str(db_p)]) == 0
@@ -539,8 +542,9 @@ def test_v310_enforces_dual_independent_signatures_and_mandatory_replay_controls
     body = '{"claim":"tests passed, 500/500"}'
     rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
     r_sha = f"sha256:{compute_aer1_receipt_sha256(rec)}"
-    m_prod = prod.emit_verified("EPI", "CLAIM_TESTS", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
-    m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
+    import hashlib; m_prod = prod.emit_verified("EPI", "CLAIM_TESTS", {"task_id": "t310", "aer1_receipt_sha256": r_sha}, body=body)["message"]
+    p_sha_310 = f"sha256:{hashlib.sha256(m_prod.splitlines()[0].encode('utf-8')).hexdigest()}"
+    m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "t310", "approved_action": "CLAIM_TESTS", "producer_header_sha256": p_sha_310, "aer1_receipt_sha256": r_sha}, body=body)["message"]
     assert verify_signed_hekt_and_aer1(m_prod, prod.public_key_hex, rec, allow_stateless_historical_audit=True)["reason"] == "SELF_CERTIFICATION_FORBIDDEN"
     assert verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex})["reason"] == "MISSING_LIVE_REPLAY_CONTROLS"
     short_db = SqliteNonceStore(str(tmp_path / "short.sqlite3"), retention_seconds=900)
@@ -567,3 +571,28 @@ def test_v311_rejects_untrusted_ephemeral_verifier_key_and_reject_action_verb(tm
     m_reject = real_aud.emit_verified("AUD", "REJECT_ACTION", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
     r2 = verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_reject, real_aud.public_key_hex, rec, trusted_verifier_keys={real_aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db)
     assert r2["verified"] is False and r2["reason"] == "VERIFIER_EMIT_ACTION_INVALID"
+
+def test_v312_rejects_action_or_task_retargeting_and_field_smuggling(tmp_path):
+    import hashlib, json
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_dual_signed_hekt_and_aer1, compute_aer1_receipt_sha256
+    from hekt_nova.nonce_store import SqliteNonceStore
+    from examples.mini_swarm_pilot.run_swarm_pilot import run_auditor_subprocess
+    from hekt_nova.crypto_signer import generate_keypair
+    prod = SignedAgentEmitter("prod_v312", key_id="p1", audience="prod-env")
+    aud = SignedAgentEmitter("aud_v312", key_id="a2", audience="prod-env")
+    body = '{"artifact":"SKILL.md"}'
+    rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
+    r_sha = f"sha256:{compute_aer1_receipt_sha256(rec)}"
+    m_legit = prod.emit_verified("EPI", "CLAIM_ARTIFACT_DIGEST", {"task_id": "T-1"}, body=body)["message"]
+    p_sha = f"sha256:{hashlib.sha256(m_legit.splitlines()[0].encode()).hexdigest()}"
+    m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "T-1", "approved_action": "CLAIM_ARTIFACT_DIGEST", "producer_header_sha256": p_sha, "aer1_receipt_sha256": r_sha}, body=body)["message"]
+    db = SqliteNonceStore(str(tmp_path / "n.sqlite3"), retention_seconds=1800)
+    m_retarget = prod.emit_verified("EPI", "DELETE_PRODUCTION", {"task_id": "T-2"}, body=body)["message"]
+    assert verify_dual_signed_hekt_and_aer1(m_retarget, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db)["reason"] == "PRODUCER_HEADER_SHA256_MISMATCH"
+    vault = tmp_path / "v"; vault.mkdir()
+    ap, apub = generate_keypair(); (vault / "auditor.key").write_text(ap); (vault / "auditor.pub").write_text(apub)
+    smuggled = json.dumps({"artifact": "SKILL.md", "claimed_sha256": hashlib.sha256(open("SKILL.md","rb").read()).hexdigest(), "command": "DROP DATABASE prod"}, sort_keys=True)
+    art = tmp_path / "h.json"; art.write_text(json.dumps({"body": smuggled, "claim_msg": m_legit}))
+    run_auditor_subprocess(art, vault)
+    assert json.loads((vault / "auditor_verdict.json").read_text())["receipt"]["verification_status"] == "rejected with a reason"
