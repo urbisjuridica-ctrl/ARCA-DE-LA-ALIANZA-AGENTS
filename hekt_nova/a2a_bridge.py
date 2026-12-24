@@ -85,6 +85,8 @@ def validate_a2a_agent_card(agent_card: Dict[str, Any]) -> Dict[str, Any]:
         val = agent_card.get(req_str)
         if not isinstance(val, str) or not val.strip():
             errors.append(f"MISSING_OR_EMPTY_{req_str.upper()}")
+    if isinstance(agent_card.get("protocolVersion"), str) and agent_card.get("protocolVersion").strip() and agent_card.get("protocolVersion") != "0.3.0":
+        errors.append("UNSUPPORTED_PROTOCOL_VERSION")
 
     for mode_key in ("defaultInputModes", "defaultOutputModes"):
         modes = agent_card.get(mode_key)

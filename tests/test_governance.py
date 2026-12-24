@@ -516,3 +516,11 @@ def test_v3011_nonce_retention_scales_with_max_age_and_never_expires_when_omitte
     st = SqliteNonceStore(str(db_p), retention_seconds=172800)
     nonce = s["message"].split("nonce=")[1].split(" ")[0]
     assert st.contains(f"{em.public_key_hex}:{nonce}", now_ts=int(time.time()) + 3600) is True
+
+def test_a2a_card_rejects_unsupported_protocol_version():
+    from hekt_nova.a2a_bridge import build_a2a_agent_card, validate_a2a_agent_card
+    card = build_a2a_agent_card("Test", "Desc", "https://example.org")
+    assert validate_a2a_agent_card(card)["valid"] is True
+    bad = dict(card, protocolVersion="9.9")
+    res = validate_a2a_agent_card(bad)
+    assert res["valid"] is False and "UNSUPPORTED_PROTOCOL_VERSION" in res["errors"]
