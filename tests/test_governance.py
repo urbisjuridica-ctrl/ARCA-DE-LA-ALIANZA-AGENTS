@@ -596,3 +596,20 @@ def test_v312_rejects_action_or_task_retargeting_and_field_smuggling(tmp_path):
     art = tmp_path / "h.json"; art.write_text(json.dumps({"body": smuggled, "claim_msg": m_legit}))
     run_auditor_subprocess(art, vault)
     assert json.loads((vault / "auditor_verdict.json").read_text())["receipt"]["verification_status"] == "rejected with a reason"
+
+def test_v313_rejects_smuggled_fields_in_producer_header(tmp_path, monkeypatch):
+    import hashlib; monkeypatch.delenv("HEKT_PRIVATE_KEY_FILE", raising=False)
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_dual_signed_hekt_and_aer1, compute_aer1_receipt_sha256
+    from hekt_nova.nonce_store import SqliteNonceStore
+    prod = SignedAgentEmitter("prod_v313", key_id="p1", audience="prod-env")
+    aud = SignedAgentEmitter("aud_v313", key_id="a2", audience="prod-env")
+    body = '{"artifact":"SKILL.md"}'
+    rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
+    r_sha = f"sha256:{compute_aer1_receipt_sha256(rec)}"
+    m_smuggled = prod.emit_verified("EPI", "CLAIM_ARTIFACT_DIGEST", {"task_id": "T-1", "command": "DROP_DB", "tests": "500/500"}, body=body)["message"]
+    p_sha = f"sha256:{hashlib.sha256(m_smuggled.splitlines()[0].encode()).hexdigest()}"
+    m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "T-1", "approved_action": "CLAIM_ARTIFACT_DIGEST", "producer_header_sha256": p_sha, "aer1_receipt_sha256": r_sha}, body=body)["message"]
+    db = SqliteNonceStore(str(tmp_path / "n.sqlite3"), retention_seconds=1800)
+    res = verify_dual_signed_hekt_and_aer1(m_smuggled, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db, allowed_producer_header_keys=())
+    assert res["verified"] is False and res["reason"] == "PRODUCER_HEADER_UNAPPROVED_FIELD"
