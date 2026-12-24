@@ -364,12 +364,12 @@ def test_end_to_end_ed25519_and_aer1_self_contained_vector():
     assert ok["verified"] is False and ok["reason"] == "SELF_CERTIFICATION_FORBIDDEN"
     aud2 = SignedAgentEmitter("aud2", key_id="a2", audience="interop-test")
     s2 = aud2.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(receipt)}"}, body=canonical_payload)
-    ok2 = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt, verifier_check_message=s2["message"], verifier_pub_key_hex=aud2.public_key_hex, allow_stateless_historical_audit=True)
+    ok2 = verify_signed_hekt_and_aer1(signed["message"], emitter.public_key_hex, receipt, verifier_check_message=s2["message"], verifier_pub_key_hex=aud2.public_key_hex, trusted_verifier_keys={aud2.public_key_hex}, allow_stateless_historical_audit=True)
     assert ok2["verified"] is True and ok2["payload_sha256"] == receipt["output_hash"]
 
     # 1-byte tamper in signed payload fails closed immediately
     tampered_msg = signed["message"].replace('"block"', '"allow"')
-    bad = verify_signed_hekt_and_aer1(tampered_msg, emitter.public_key_hex, receipt, verifier_check_message=s2["message"], verifier_pub_key_hex=aud2.public_key_hex, allow_stateless_historical_audit=True)
+    bad = verify_signed_hekt_and_aer1(tampered_msg, emitter.public_key_hex, receipt, verifier_check_message=s2["message"], verifier_pub_key_hex=aud2.public_key_hex, trusted_verifier_keys={aud2.public_key_hex}, allow_stateless_historical_audit=True)
     assert bad["verified"] is False and bad["reason"] == "PRODUCER_PAYLOAD_SHA256_MISMATCH"
 
 from hekt_nova.a2a_bridge import parse_a2a_challenge
@@ -516,8 +516,8 @@ def test_v3011_nonce_retention_scales_with_max_age_and_never_expires_when_omitte
     s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": f"sha256:{compute_aer1_receipt_sha256(rec)}"}, body=body)
     aud_p = tmp_path / "a.txt"
     aud_p.write_text(s_aud["message"], "utf-8")
-    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--verifier-envelope", str(aud_p), "--verifier-pubkey", aud.public_key_hex, "--receipt", str(rec_p), "--audience", "audit-prod", "--max-age", "86400", "--nonce-db", str(db_p)]) == 0
-    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--verifier-envelope", str(aud_p), "--verifier-pubkey", aud.public_key_hex, "--receipt", str(rec_p), "--audience", "audit-prod", "--max-age", "86400", "--nonce-db", str(db_p)]) == 1
+    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--verifier-envelope", str(aud_p), "--verifier-pubkey", aud.public_key_hex, "--trusted-verifier-pubkey", aud.public_key_hex, "--receipt", str(rec_p), "--audience", "audit-prod", "--max-age", "86400", "--nonce-db", str(db_p)]) == 0
+    assert cli_main(["--envelope", str(env_p), "--pubkey", em.public_key_hex, "--verifier-envelope", str(aud_p), "--verifier-pubkey", aud.public_key_hex, "--trusted-verifier-pubkey", aud.public_key_hex, "--receipt", str(rec_p), "--audience", "audit-prod", "--max-age", "86400", "--nonce-db", str(db_p)]) == 1
     st = SqliteNonceStore(str(db_p), retention_seconds=172800)
     nonce = s["message"].split("nonce=")[1].split(" ")[0]
     assert st.contains(f"{em.public_key_hex}:{nonce}", now_ts=int(time.time()) + 3600) is True
@@ -542,9 +542,28 @@ def test_v310_enforces_dual_independent_signatures_and_mandatory_replay_controls
     m_prod = prod.emit_verified("EPI", "CLAIM_TESTS", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
     m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
     assert verify_signed_hekt_and_aer1(m_prod, prod.public_key_hex, rec, allow_stateless_historical_audit=True)["reason"] == "SELF_CERTIFICATION_FORBIDDEN"
-    assert verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec)["reason"] == "MISSING_LIVE_REPLAY_CONTROLS"
+    assert verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex})["reason"] == "MISSING_LIVE_REPLAY_CONTROLS"
     short_db = SqliteNonceStore(str(tmp_path / "short.sqlite3"), retention_seconds=900)
-    assert verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, expected_audience="prod-env", max_age_seconds=86400, nonce_store=short_db)["reason"] == "INSUFFICIENT_NONCE_RETENTION"
+    assert verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=86400, nonce_store=short_db)["reason"] == "INSUFFICIENT_NONCE_RETENTION"
     ok_db = SqliteNonceStore(str(tmp_path / "ok.sqlite3"), retention_seconds=172800)
-    ok = verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, expected_audience="prod-env", max_age_seconds=86400, nonce_store=ok_db)
+    ok = verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=86400, nonce_store=ok_db)
     assert ok["verified"] is True and ok["execution_permitted"] is True
+
+def test_v311_rejects_untrusted_ephemeral_verifier_key_and_reject_action_verb(tmp_path):
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_dual_signed_hekt_and_aer1, compute_aer1_receipt_sha256
+    from hekt_nova.nonce_store import SqliteNonceStore
+    prod = SignedAgentEmitter("prod_v311", key_id="p1", audience="prod-env")
+    sybil_fake_aud = SignedAgentEmitter("sybil_aud", key_id="fake2", audience="prod-env")
+    real_aud = SignedAgentEmitter("real_aud", key_id="real2", audience="prod-env")
+    body = '{"claim":"500/500 tests passed"}'
+    rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
+    r_sha = f"sha256:{compute_aer1_receipt_sha256(rec)}"
+    m_prod = prod.emit_verified("EPI", "CLAIM_TESTS", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
+    m_sybil = sybil_fake_aud.emit_verified("AUD", "VERIFY_TRACE", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
+    db = SqliteNonceStore(str(tmp_path / "n.sqlite3"), retention_seconds=1800)
+    r1 = verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_sybil, sybil_fake_aud.public_key_hex, rec, trusted_verifier_keys={real_aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db)
+    assert r1["verified"] is False and r1["reason"] == "UNTRUSTED_VERIFIER_KEY"
+    m_reject = real_aud.emit_verified("AUD", "REJECT_ACTION", {"aer1_receipt_sha256": r_sha}, body=body)["message"]
+    r2 = verify_dual_signed_hekt_and_aer1(m_prod, prod.public_key_hex, m_reject, real_aud.public_key_hex, rec, trusted_verifier_keys={real_aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db)
+    assert r2["verified"] is False and r2["reason"] == "VERIFIER_EMIT_ACTION_INVALID"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import base64, hashlib, json, re, tempfile, time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional, Union
 from hekt_nova.aer1_adapter import verify_aer1_draft26_receipt
 from hekt_nova.crypto_signer import verify_header_signature
 from hekt_nova.nonce_store import SqliteNonceStore
@@ -13,6 +13,7 @@ _AER1_FULL_RE = re.compile(r"\baer1_receipt_sha256=(?:sha256:)?([0-9a-fA-F]{64})
 _AUD_RE = re.compile(r"\baud=([^\s|]+)")
 _TS_RE = re.compile(r"\bts=(\d+)")
 _NONCE_RE = re.compile(r"\bnonce=([^\s|]+)")
+_EMIT_RE = re.compile(r"->\s*emit=([A-Z0-9_]+)\s*$")
 
 def compute_aer1_receipt_sha256(receipt: Dict[str, Any]) -> str:
     canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
@@ -22,6 +23,12 @@ def extract_ed25519_signing_preimage(header_line: str) -> bytes:
     clean = header_line.strip().splitlines()[0].strip()
     return _SIG_RE.sub("", clean).encode("utf-8")
 
+def _normalize_trusted_keys(keys: Optional[Union[Dict[str, str], Iterable[str]]]) -> set[str]:
+    if keys is None:
+        return set()
+    vals = keys.values() if isinstance(keys, dict) else keys
+    return {k.strip().lower() for k in vals if isinstance(k, str) and k.strip()}
+
 def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str], max_age: Optional[int], store: Optional[SqliteNonceStore], role: str) -> Dict[str, Any]:
     if not isinstance(msg, str) or not msg.strip():
         return {"ok": False, "reason": f"EMPTY_{role}_MESSAGE"}
@@ -30,7 +37,8 @@ def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str],
     sm = _SIG_RE.search(hdr)
     if not sm:
         return {"ok": False, "reason": f"{role}_MISSING_ED25519_SIG"}
-    if not verify_header_signature(extract_ed25519_signing_preimage(hdr).decode("utf-8"), sm.group(1).lower(), pub_hex):
+    unsigned_hdr = extract_ed25519_signing_preimage(hdr).decode("utf-8")
+    if not verify_header_signature(unsigned_hdr, sm.group(1).lower(), pub_hex):
         return {"ok": False, "reason": f"{role}_ED25519_SIGNATURE_INVALID"}
     sham = _SHA_RE.search(hdr)
     if not sham:
@@ -54,7 +62,7 @@ def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str],
             return {"ok": False, "reason": f"{role}_MISSING_NONCE"}
         if not store.add_if_absent(f"{pub_hex.lower()}:{nm.group(1)}"):
             return {"ok": False, "reason": "NONCE_REPLAY_DETECTED"}
-    return {"ok": True, "hdr": hdr, "body": body, "actual_sha": actual_sha}
+    return {"ok": True, "hdr": hdr, "unsigned_hdr": unsigned_hdr, "body": body, "actual_sha": actual_sha}
 
 def verify_dual_signed_hekt_and_aer1(
     producer_claim_message: str,
@@ -63,13 +71,18 @@ def verify_dual_signed_hekt_and_aer1(
     verifier_pub_key_hex: str,
     aer1_receipt: Dict[str, Any],
     *,
+    trusted_verifier_keys: Optional[Union[Dict[str, str], Iterable[str]]] = None,
     expected_audience: Optional[str] = None,
     max_age_seconds: Optional[int] = None,
     nonce_store: Optional[SqliteNonceStore] = None,
     allow_stateless_historical_audit: bool = False,
 ) -> Dict[str, Any]:
-    if producer_pub_key_hex.strip().lower() == verifier_pub_key_hex.strip().lower():
+    v_pub_norm = verifier_pub_key_hex.strip().lower()
+    if producer_pub_key_hex.strip().lower() == v_pub_norm:
         return {"verified": False, "execution_permitted": False, "reason": "SELF_CERTIFICATION_FORBIDDEN"}
+    trusted_set = _normalize_trusted_keys(trusted_verifier_keys)
+    if not trusted_set or v_pub_norm not in trusted_set:
+        return {"verified": False, "execution_permitted": False, "reason": "UNTRUSTED_VERIFIER_KEY"}
     live_ready = all(x is not None for x in (expected_audience, max_age_seconds, nonce_store))
     if not live_ready and not allow_stateless_historical_audit:
         return {"verified": False, "execution_permitted": False, "reason": "MISSING_LIVE_REPLAY_CONTROLS"}
@@ -79,6 +92,9 @@ def verify_dual_signed_hekt_and_aer1(
     v_res = _verify_single_envelope(verifier_check_message, verifier_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "VERIFIER")
     if not v_res["ok"]:
         return {"verified": False, "execution_permitted": False, "reason": v_res["reason"]}
+    emit_m = _EMIT_RE.search(v_res["unsigned_hdr"])
+    if "[H::AUD]" not in v_res["unsigned_hdr"] or not emit_m or emit_m.group(1) != "VERIFY_TRACE":
+        return {"verified": False, "execution_permitted": False, "reason": "VERIFIER_EMIT_ACTION_INVALID"}
     aer1_check = verify_aer1_draft26_receipt(aer1_receipt)
     if aer1_check.get("structural_verdict") != "pass":
         return {"verified": False, "execution_permitted": False, "aer1_structural_verdict": "fail", "reason": f"AER1_INVALID:{aer1_check.get('reason')}"}
@@ -102,6 +118,7 @@ def verify_signed_hekt_and_aer1(
     *,
     verifier_check_message: Optional[str] = None,
     verifier_pub_key_hex: Optional[str] = None,
+    trusted_verifier_keys: Optional[Union[Dict[str, str], Iterable[str]]] = None,
     require_verified_status: bool = True,
     expected_audience: Optional[str] = None,
     max_age_seconds: Optional[int] = None,
@@ -111,7 +128,7 @@ def verify_signed_hekt_and_aer1(
     if verifier_check_message is not None or verifier_pub_key_hex is not None:
         if not (verifier_check_message and verifier_pub_key_hex):
             return {"verified": False, "execution_permitted": False, "reason": "INCOMPLETE_VERIFIER_ATTESTATION"}
-        return verify_dual_signed_hekt_and_aer1(signed_hekt_message, pub_key_hex, verifier_check_message, verifier_pub_key_hex, aer1_receipt, expected_audience=expected_audience, max_age_seconds=max_age_seconds, nonce_store=nonce_store, allow_stateless_historical_audit=allow_stateless_historical_audit)
+        return verify_dual_signed_hekt_and_aer1(signed_hekt_message, pub_key_hex, verifier_check_message, verifier_pub_key_hex, aer1_receipt, trusted_verifier_keys=trusted_verifier_keys, expected_audience=expected_audience, max_age_seconds=max_age_seconds, nonce_store=nonce_store, allow_stateless_historical_audit=allow_stateless_historical_audit)
     if aer1_receipt.get("verification_status") == "verified":
         return {"verified": False, "execution_permitted": False, "reason": "SELF_CERTIFICATION_FORBIDDEN"}
     live_ready = all(x is not None for x in (expected_audience, max_age_seconds, nonce_store))
@@ -136,6 +153,7 @@ def main(argv=None) -> int:
     p.add_argument("--pubkey")
     p.add_argument("--verifier-envelope", default=None)
     p.add_argument("--verifier-pubkey", default=None)
+    p.add_argument("--trusted-verifier-pubkey", action="append", default=None)
     p.add_argument("--receipt")
     p.add_argument("--audience", default=None)
     p.add_argument("--max-age", type=int, default=None)
@@ -149,12 +167,12 @@ def main(argv=None) -> int:
         prod = SignedAgentEmitter("producer_selftest", key_id="prod-k1", audience="cli-selftest")
         aud = SignedAgentEmitter("auditor_selftest", key_id="aud-k2", audience="cli-selftest")
         body = '{"case":"cli-selftest-01","decision":"block"}'
-        r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditor_selftest", tool_version="3.1.0", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT", verification_status="verified")
+        r = to_aer1_draft26_receipt(body.encode("utf-8"), tool_name="auditor_selftest", tool_version="3.1.1", tool_scope="cli-selftest", provenance_class="LOGGED BY AGENT", verification_status="verified")
         r_sha = f"sha256:{compute_aer1_receipt_sha256(r)}"
         s_prod = prod.emit_verified("EPI", "CLAIM_RESULT", {"case": "cli-selftest-01"}, body=body)
         s_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"case": "cli-selftest-01", "aer1_receipt_sha256": r_sha}, body=body)
         db = SqliteNonceStore(str(Path(tempfile.mkdtemp()) / "selftest.sqlite3"), retention_seconds=1800)
-        res = verify_dual_signed_hekt_and_aer1(s_prod["message"], prod.public_key_hex, s_aud["message"], aud.public_key_hex, r, expected_audience="cli-selftest", max_age_seconds=300, nonce_store=db)
+        res = verify_dual_signed_hekt_and_aer1(s_prod["message"], prod.public_key_hex, s_aud["message"], aud.public_key_hex, r, trusted_verifier_keys={aud.public_key_hex}, expected_audience="cli-selftest", max_age_seconds=300, nonce_store=db)
         print(json.dumps(res, indent=2))
         return 0 if res.get("verified") is True else 1
     if not (a.envelope and a.pubkey and a.receipt):
@@ -162,6 +180,6 @@ def main(argv=None) -> int:
     ret = max(900, a.max_age * 2) if a.max_age is not None else 3153600000
     store = SqliteNonceStore(a.nonce_db, retention_seconds=ret) if a.nonce_db else None
     v_env = Path(a.verifier_envelope).read_text("utf-8") if a.verifier_envelope else None
-    res = verify_signed_hekt_and_aer1(Path(a.envelope).read_text("utf-8"), a.pubkey.strip(), json.loads(Path(a.receipt).read_text("utf-8")), verifier_check_message=v_env, verifier_pub_key_hex=(a.verifier_pubkey.strip() if a.verifier_pubkey else None), expected_audience=a.audience, max_age_seconds=a.max_age, nonce_store=store, allow_stateless_historical_audit=a.allow_stateless_audit)
+    res = verify_signed_hekt_and_aer1(Path(a.envelope).read_text("utf-8"), a.pubkey.strip(), json.loads(Path(a.receipt).read_text("utf-8")), verifier_check_message=v_env, verifier_pub_key_hex=(a.verifier_pubkey.strip() if a.verifier_pubkey else None), trusted_verifier_keys=a.trusted_verifier_pubkey, expected_audience=a.audience, max_age_seconds=a.max_age, nonce_store=store, allow_stateless_historical_audit=a.allow_stateless_audit)
     print(json.dumps(res, indent=2))
     return 0 if res.get("verified") is True else 1
