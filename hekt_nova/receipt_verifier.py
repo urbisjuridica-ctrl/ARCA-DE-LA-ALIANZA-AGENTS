@@ -79,6 +79,7 @@ def verify_dual_signed_hekt_and_aer1(
     max_age_seconds: Optional[int] = None,
     nonce_store: Optional[SqliteNonceStore] = None,
     allowed_producer_header_keys: Optional[Iterable[str]] = None,
+    enforce_producer_header_allowlist: bool = True,
     allow_stateless_historical_audit: bool = False,
 ) -> Dict[str, Any]:
     v_pub_norm = verifier_pub_key_hex.strip().lower()
@@ -111,8 +112,8 @@ def verify_dual_signed_hekt_and_aer1(
     aa_m = _APPROVED_ACT_RE.search(v_res["unsigned_hdr"])
     if not aa_m or not prod_action or aa_m.group(1) != prod_action:
         return {"verified": False, "execution_permitted": False, "reason": "APPROVED_ACTION_MISMATCH"}
-    if allowed_producer_header_keys is not None:
-        allowed_set = set(allowed_producer_header_keys) | {"task_id", "sha256", "kid", "aud", "ts", "nonce", "aer1_receipt_sha256"}
+    if enforce_producer_header_allowlist:
+        allowed_set = set(allowed_producer_header_keys or ()) | {"task_id", "case", "refs", "claims", "agent", "proto", "sha256", "kid", "aud", "ts", "nonce", "aer1_receipt_sha256"}
         body_part = re.sub(r"^(\[H::[A-Z0-9_]+\]\s*)+", "", p_res["unsigned_hdr"])
         body_part = _EMIT_RE.sub("", body_part).strip().rstrip("|").strip()
         for tok in [t.strip() for t in body_part.split("|") if t.strip()]:

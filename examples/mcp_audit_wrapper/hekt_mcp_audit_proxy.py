@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, Optional, Set
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
+from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
 
 class HektMcpAuditWrapper:
     """Wraps any upstream MCP JSON-RPC handler with allowlist gating, human-approval bounds & AER-1 receipts."""
@@ -19,6 +20,7 @@ class HektMcpAuditWrapper:
         public_key_hex: str,
         allowed_tools: Set[str],
         approval_required_tools: Optional[Set[str]] = None,
+        trusted_approver_keys: Optional[Dict[str, str]] = None,
         receipt_log_path: str | Path = "mcp_audit_aer1.jsonl",
     ):
         self.upstream_handler = upstream_handler
@@ -26,9 +28,10 @@ class HektMcpAuditWrapper:
         self.public_key_hex = public_key_hex
         self.allowed_tools = set(allowed_tools)
         self.approval_required_tools = set(approval_required_tools or ())
+        self.trusted_approver_keys = dict(trusted_approver_keys or {})
         self.receipt_log_path = Path(receipt_log_path)
 
-    def handle_jsonrpc(self, request: Dict[str, Any], *, human_approved: bool = False) -> Dict[str, Any]:
+    def handle_jsonrpc(self, request: Dict[str, Any], *, human_approval: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         req_id = request.get("id")
         method = str(request.get("method", ""))
         if method != "tools/call":
@@ -40,8 +43,10 @@ class HektMcpAuditWrapper:
 
         if not tool_name or tool_name not in self.allowed_tools:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32050, "message": f"HEKT_MCP_TOOL_NOT_ALLOWED:{tool_name}"}}
-        if tool_name in self.approval_required_tools and not human_approved:
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32056, "message": f"HEKT_MCP_HUMAN_APPROVAL_REQUIRED:{tool_name}"}}
+        if tool_name in self.approval_required_tools:
+            av = verify_human_approval_token(human_approval, expected_action=tool_name, actual_params=arguments, trusted_approver_keys=self.trusted_approver_keys)
+            if not av["verified"]:
+                return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32056, "message": f"HEKT_MCP_HUMAN_APPROVAL_REQUIRED:{tool_name}:{av['reason']}"}}
 
         canonical_claim = json.dumps({"method": method, "tool": tool_name, "arguments": arguments}, sort_keys=True, separators=(",", ":")).encode("utf-8")
         claim_digest = hashlib.sha256(canonical_claim).hexdigest()

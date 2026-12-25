@@ -4,7 +4,7 @@
   "generated_at_utc": "2026-12-01T18:12:17.641501+00:00",
   "classical_public_key_ed25519": "597ae8f43cb141e053db10d93c5134b7051976b2dc40bbb87a3fc4d1d3f30836",
   "pqc_public_key_mldsa65": "071fd611ea66f7218dd7fccef9ee23c66d3413d17cc171f9fb37ee6b4e867d6a",
-  "codex_root_sha256": "0754d8c445600a964d03c8b3aaa2a7f971339a180fff07e381f265dc09e9e096",
+  "codex_root_sha256": "525f8e8012de2e929c78de3dde0014520af0f98f412b45dd3e2dccdb891ad682",
   "hybrid_attestation_message": "[H::AUD] kid=arca-runtime-k1 | aud=arca-prod | ts=1796148737 | nonce=36c3a457b2b1ee14 | pq_alg=ML-DSA-65 | pq_kid=arca-mldsa65-k1 | pq_sig=2682fa2649fc5677558923574316daa05b99fdf3b205a44fbb94e1425987df5fcce69bb0330789345c1a8d6ee4c9cd2f4faf3db371dfe051dfd9ab78397ae27d | codex=CODEX_CINEMA_ARCA | entries=23 | merkle_root=5a9cb587b7952d7a2c27a64bd9cce50c46df72f0dc193e79686406d86939713a | refs=HER,DOC,AUD | agent=evangelista_v1 | sha256=21a41f883a220ca306fd283ef767a69cf02a24e2b5d4c44e699e481275fbb375 | sig=b8d5800133536db099c608a39296f49f0aebbc2256f335855e07f2c2e879d5c872c4f27445db949c55313cfb88ba92d7d319d49647190cb62da1f8451e2af603 -> emit=ATTEST_ARTIFACT\n5a9cb587b7952d7a2c27a64bd9cce50c46df72f0dc193e79686406d86939713a",
   "entries": [
     {
@@ -238,7 +238,8 @@
         "Cristo": "Guy Haines",
         "Negra Nueva Achamoth": "Miriam Joyce",
         "Heket Barbelo": "Anne Morton"
-      }
+      },
+      "sha256": "62c0254b049d2996810e3579c35880e565c35c71b1d73d34f575697407b0985b"
     }
   ],
   "updated_utc": "2026-12-07T22:49:14.691937+00:00",

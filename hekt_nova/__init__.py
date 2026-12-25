@@ -9,7 +9,7 @@ from hekt_nova.hekt_external_verifier import (
 )
 from .crypto_signer import generate_keypair, sign_header_payload, verify_header_signature, HAS_ED25519
 
-__version__ = "3.1.3"
+__version__ = "3.2.0"
 
 from hekt_nova.integrations import hekt_verified_node, hekt_require_verified_input, verify_node_handoff, HektVerificationError
 
@@ -34,3 +34,4 @@ from hekt_nova.governance import DISPATCH_REVOKED_ERROR_CODE, verify_dispatch_bo
 from hekt_nova.a2a_bridge import verify_a2a_handoff
 from hekt_nova.aer1_adapter import AER1_SECTION6_OUTCOMES, verify_aer1_draft26_receipt
 from hekt_nova.trust_store import DynamicTrustBundle
+from hekt_nova.governance import compute_action_params_sha256, issue_human_approval_token, verify_human_approval_token

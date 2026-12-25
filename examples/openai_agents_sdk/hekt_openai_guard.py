@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import verify_dispatch_boundary
+from hekt_nova.governance import issue_human_approval_token, verify_dispatch_boundary, verify_human_approval_token
 
 def hekt_verified_tool(
     *,
@@ -15,6 +15,7 @@ def hekt_verified_tool(
     private_key_hex: str,
     public_key_hex: str,
     require_human_approval: bool = False,
+    trusted_approver_keys: Dict[str, str] | None = None,
     receipt_log_path: str | Path = "openai_agent_aer1.jsonl",
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator compatible with OpenAI Agents SDK @function_tool (fail-closed Claim vs Check + AER-1)."""
@@ -22,7 +23,8 @@ def hekt_verified_tool(
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
-            approved = bool(kwargs.pop("_human_approved", not require_human_approval))
+            tok = kwargs.pop("_human_approval", None)
+            approved = True if not require_human_approval else verify_human_approval_token(tok, expected_action=tool_name, actual_params={"args": list(args), "kwargs": kwargs}, trusted_approver_keys=trusted_approver_keys or {})["verified"]
             grant_status = kwargs.pop("_grant_status", "active")
             key_status = kwargs.pop("_key_status", "active")
 

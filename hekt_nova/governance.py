@@ -1,4 +1,5 @@
 from __future__ import annotations
+import time
 import hashlib, json
 from typing import Any, Dict, List, Optional
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
@@ -98,7 +99,7 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
     legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
     return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.1.3") -> Dict[str, Any]:
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.2.0") -> Dict[str, Any]:
     assessment = evaluate_governance(scenario)
     payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
     if include_inputs:
@@ -154,3 +155,76 @@ def verify_dispatch_boundary(
         "blockers": blockers,
         "resolution_pathways": pathways,
     }
+
+
+def compute_action_params_sha256(action: str, params: Any) -> str:
+    canonical = json.dumps({"action": action, "params": params}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return f"sha256:{hashlib.sha256(canonical).hexdigest()}"
+
+
+def issue_human_approval_token(
+    *,
+    approval_id: str,
+    approver_id: str,
+    approver_priv_key_hex: str,
+    action: str,
+    params: Any,
+    ttl_seconds: int = 300,
+    now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    from hekt_nova.crypto_signer import sign_header_payload
+    iat = int(time.time()) if now_ts is None else int(now_ts)
+    exp = iat + max(1, int(ttl_seconds))
+    p_sha = compute_action_params_sha256(action, params)
+    preimage = f"[H::ETH] approval_id={approval_id} | approver={approver_id} | action={action} | params_sha256={p_sha} | iat={iat} | exp={exp} -> emit=APPROVE_ACTION"
+    sig = sign_header_payload(preimage, approver_priv_key_hex)
+    return {
+        "approval_id": approval_id,
+        "approver_id": approver_id,
+        "action": action,
+        "params_sha256": p_sha,
+        "issued_at": iat,
+        "expires_at": exp,
+        "signature": sig,
+    }
+
+
+def verify_human_approval_token(
+    approval: Any,
+    *,
+    expected_action: str,
+    actual_params: Any,
+    trusted_approver_keys: Dict[str, str],
+    used_approval_ids: Optional[set] = None,
+    now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    from hekt_nova.crypto_signer import verify_header_signature
+    if not isinstance(approval, dict):
+        return {"verified": False, "reason": "HUMAN_APPROVAL_INVALID_OR_UNBOUND"}
+    aid, approver_id = str(approval.get("approval_id", "")), str(approval.get("approver_id", ""))
+    act, p_sha = str(approval.get("action", "")), str(approval.get("params_sha256", ""))
+    sig = str(approval.get("signature", ""))
+    try:
+        iat, exp = int(approval["issued_at"]), int(approval["expires_at"])
+    except Exception:
+        return {"verified": False, "reason": "HUMAN_APPROVAL_MALFORMED_TIMESTAMPS"}
+    pub = trusted_approver_keys.get(approver_id) if isinstance(trusted_approver_keys, dict) else None
+    if not pub:
+        return {"verified": False, "reason": "UNTRUSTED_HUMAN_APPROVER"}
+    preimage = f"[H::ETH] approval_id={aid} | approver={approver_id} | action={act} | params_sha256={p_sha} | iat={iat} | exp={exp} -> emit=APPROVE_ACTION"
+    if not verify_header_signature(preimage, sig, pub):
+        return {"verified": False, "reason": "HUMAN_APPROVAL_SIGNATURE_INVALID"}
+    now = int(time.time()) if now_ts is None else int(now_ts)
+    if now > exp or exp <= iat:
+        return {"verified": False, "reason": "HUMAN_APPROVAL_EXPIRED"}
+    if iat > now + 30:
+        return {"verified": False, "reason": "HUMAN_APPROVAL_NOT_YET_VALID"}
+    if act != expected_action:
+        return {"verified": False, "reason": "HUMAN_APPROVAL_ACTION_MISMATCH"}
+    if p_sha != compute_action_params_sha256(expected_action, actual_params):
+        return {"verified": False, "reason": "HUMAN_APPROVAL_PARAMS_MISMATCH"}
+    if used_approval_ids is not None:
+        if not aid or aid in used_approval_ids:
+            return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
+        used_approval_ids.add(aid)
+    return {"verified": True, "reason": "HUMAN_APPROVAL_VERIFIED", "approval_id": aid, "approver_id": approver_id, "params_sha256": p_sha}

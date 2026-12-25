@@ -167,11 +167,14 @@ def test_openai_agents_sdk_dropin_guard_and_aer1_receipt(tmp_path):
     priv, pub = generate_keypair()
     log_file = tmp_path / "openai_aer1.jsonl"
 
-    @hekt_verified_tool(tool_name="release_payment", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+    from hekt_nova.governance import issue_human_approval_token
+    h_priv, h_pub = generate_keypair()
+    @hekt_verified_tool(tool_name="release_payment", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, trusted_approver_keys={"op": h_pub}, receipt_log_path=log_file)
     def release_payment(invoice_id: str) -> dict:
         return {"invoice_id": invoice_id, "paid": True}
 
-    out = release_payment(invoice_id="INV-99", _human_approved=True)
+    tok = issue_human_approval_token(approval_id="a1", approver_id="op", approver_priv_key_hex=h_priv, action="release_payment", params={"args": [], "kwargs": {"invoice_id": "INV-99"}})
+    out = release_payment(invoice_id="INV-99", _human_approval=tok)
     assert out == {"invoice_id": "INV-99", "paid": True}
 
     lines = log_file.read_text(encoding="utf-8").strip().splitlines()
@@ -190,15 +193,18 @@ from examples.google_adk.hekt_adk_callbacks import HektAdkToolGuard
 def test_google_adk_dropin_callbacks_and_aer1_receipt(tmp_path):
     priv, pub = generate_keypair()
     log_file = tmp_path / "adk_aer1.jsonl"
-    guard = HektAdkToolGuard(private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+    from hekt_nova.governance import issue_human_approval_token
+    h_priv, h_pub = generate_keypair()
+    guard = HektAdkToolGuard(private_key_hex=priv, public_key_hex=pub, require_human_approval=True, trusted_approver_keys={"op": h_pub}, receipt_log_path=log_file)
+    tok = issue_human_approval_token(approval_id="a2", approver_id="op", approver_priv_key_hex=h_priv, action="provision_cluster", params={"nodes": 3})
 
-    blocked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c1", "human_approved": False})
+    blocked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c1"})
     assert blocked is not None and blocked["status"] == "blocked"
 
-    revoked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c2", "human_approved": True, "grant_revoked": True})
+    revoked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c2", "human_approval": tok, "grant_revoked": True})
     assert revoked is not None and revoked["error_code"] == -32056
 
-    allowed = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3", "human_approved": True})
+    allowed = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3", "human_approval": tok})
     assert allowed is None
     guard.after_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3"}, {"cluster_id": "gke-09"})
 
@@ -217,12 +223,15 @@ def test_langgraph_dropin_chained_aer1_receipts_and_fail_closed(tmp_path):
     def step_one(state: dict) -> dict:
         return {"classified": True}
 
-    @hekt_langgraph_node(node_name="step_two", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, receipt_log_path=log_file)
+    from hekt_nova.governance import issue_human_approval_token
+    h_priv, h_pub = generate_keypair()
+    @hekt_langgraph_node(node_name="step_two", private_key_hex=priv, public_key_hex=pub, require_human_approval=True, trusted_approver_keys={"op": h_pub}, receipt_log_path=log_file)
     def step_two(state: dict) -> dict:
         return {"committed": True}
 
-    s1 = step_one({"case": "LG-1", "human_approved": True})
-    s2 = step_two(s1)
+    s1 = step_one({"case": "LG-1"})
+    tok = issue_human_approval_token(approval_id="a3", approver_id="op", approver_priv_key_hex=h_priv, action="step_two", params={k: v for k, v in s1.items() if not k.startswith("_")})
+    s2 = step_two({**s1, "human_approval": tok})
     assert s2["committed"] is True
 
     recs = [json.loads(line) for line in log_file.read_text(encoding="utf-8").strip().splitlines()]
@@ -280,12 +289,15 @@ def test_mcp_audit_wrapper_allowlist_approval_and_aer1_receipt(tmp_path):
         calls.append(req["id"])
         return {"jsonrpc": "2.0", "id": req["id"], "result": {"ok": True}}
 
+    from hekt_nova.governance import issue_human_approval_token
+    h_priv, h_pub = generate_keypair()
     proxy = HektMcpAuditWrapper(
         upstream,
         private_key_hex=priv,
         public_key_hex=pub,
         allowed_tools={"read_file", "merge_pr"},
         approval_required_tools={"merge_pr"},
+        trusted_approver_keys={"op": h_pub},
         receipt_log_path=log_file,
     )
 
@@ -297,7 +309,8 @@ def test_mcp_audit_wrapper_allowlist_approval_and_aer1_receipt(tmp_path):
     assert blocked_unapproved["error"]["code"] == -32056
     assert calls == []
 
-    ok_res = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "merge_pr", "arguments": {"pr": 12}}}, human_approved=True)
+    tok = issue_human_approval_token(approval_id="a4", approver_id="op", approver_priv_key_hex=h_priv, action="merge_pr", params={"pr": 12})
+    ok_res = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "merge_pr", "arguments": {"pr": 12}}}, human_approval=tok)
     assert ok_res["result"]["ok"] is True
     assert calls == [3]
 
@@ -310,15 +323,18 @@ from examples.claude_agent_sdk.hekt_claude_hooks import HektClaudeAgentHooks
 def test_claude_agent_sdk_dropin_hooks_and_aer1_receipt(tmp_path):
     priv, pub = generate_keypair()
     log_file = tmp_path / "claude_aer1.jsonl"
-    hooks = HektClaudeAgentHooks(private_key_hex=priv, public_key_hex=pub, allowed_tools={"Read", "Bash"}, receipt_log_path=log_file)
+    from hekt_nova.governance import issue_human_approval_token
+    h_priv, h_pub = generate_keypair()
+    hooks = HektClaudeAgentHooks(private_key_hex=priv, public_key_hex=pub, allowed_tools={"Read", "Bash"}, trusted_approver_keys={"op": h_pub}, receipt_log_path=log_file)
 
     denied_tool = hooks.pre_tool_use({"tool_name": "WebFetch", "tool_input": {"url": "https://example.com"}}, tool_use_id="t1")
     assert denied_tool["hookSpecificOutput"]["permissionDecision"] == "deny"
 
-    denied_unapproved = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}, "human_approved": False}, tool_use_id="t2")
+    denied_unapproved = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}, tool_use_id="t2")
     assert denied_unapproved["hookSpecificOutput"]["permissionDecision"] == "deny"
 
-    allowed = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "ls"}, "human_approved": True}, tool_use_id="t3")
+    tok = issue_human_approval_token(approval_id="a5", approver_id="op", approver_priv_key_hex=h_priv, action="Bash", params={"command": "ls"})
+    allowed = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "ls"}, "human_approval": tok}, tool_use_id="t3")
     assert allowed["hookSpecificOutput"]["permissionDecision"] == "allow"
     hooks.post_tool_use({"tool_name": "Bash", "tool_response": {"stdout": "ok"}}, tool_use_id="t3")
 
@@ -622,3 +638,36 @@ def test_v313_rejects_smuggled_fields_in_producer_header(tmp_path, monkeypatch):
     db = SqliteNonceStore(str(tmp_path / "n.sqlite3"), retention_seconds=1800)
     res = verify_dual_signed_hekt_and_aer1(m_smuggled, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db, allowed_producer_header_keys=())
     assert res["verified"] is False and res["reason"] == "PRODUCER_HEADER_UNAPPROVED_FIELD"
+
+def test_v320_default_header_allowlist_and_bound_human_approval(tmp_path, monkeypatch):
+    import hashlib
+    monkeypatch.delenv("HEKT_PRIVATE_KEY_FILE", raising=False)
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.receipt_verifier import verify_dual_signed_hekt_and_aer1, compute_aer1_receipt_sha256
+    from hekt_nova.nonce_store import SqliteNonceStore
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
+    from examples.mcp_audit_wrapper.hekt_mcp_audit_proxy import HektMcpAuditWrapper
+
+    prod = SignedAgentEmitter("prod_v320", key_id="p1", audience="prod-env")
+    aud = SignedAgentEmitter("aud_v320", key_id="a2", audience="prod-env")
+    body = '{"artifact":"SKILL.md"}'
+    rec = to_aer1_draft26_receipt(body.encode("utf-8"), verification_status="verified")
+    r_sha = f"sha256:{compute_aer1_receipt_sha256(rec)}"
+    m_smug = prod.emit_verified("EPI", "CLAIM_ARTIFACT_DIGEST", {"task_id": "T-1", "recipient": "attacker"}, body=body)["message"]
+    p_sha = f"sha256:{hashlib.sha256(m_smug.splitlines()[0].encode()).hexdigest()}"
+    m_aud = aud.emit_verified("AUD", "VERIFY_TRACE", {"task_id": "T-1", "approved_action": "CLAIM_ARTIFACT_DIGEST", "producer_header_sha256": p_sha, "aer1_receipt_sha256": r_sha}, body=body)["message"]
+    db = SqliteNonceStore(str(tmp_path / "n.sqlite3"), retention_seconds=1800)
+    assert verify_dual_signed_hekt_and_aer1(m_smug, prod.public_key_hex, m_aud, aud.public_key_hex, rec, trusted_verifier_keys={aud.public_key_hex}, expected_audience="prod-env", max_age_seconds=300, nonce_store=db)["reason"] == "PRODUCER_HEADER_UNAPPROVED_FIELD"
+
+    h_priv, h_pub = generate_keypair()
+    srv_priv, srv_pub = generate_keypair()
+    tok = issue_human_approval_token(approval_id="apr-1", approver_id="alice", approver_priv_key_hex=h_priv, action="delete_branch", params={"branch": "dev"}, ttl_seconds=60, now_ts=1000)
+    assert verify_human_approval_token(True, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010)["reason"] == "HUMAN_APPROVAL_INVALID_OR_UNBOUND"
+    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "main"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010)["reason"] == "HUMAN_APPROVAL_PARAMS_MISMATCH"
+    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1061)["reason"] == "HUMAN_APPROVAL_EXPIRED"
+
+    proxy = HektMcpAuditWrapper(lambda r: {"ok": True}, private_key_hex=srv_priv, public_key_hex=srv_pub, allowed_tools={"delete_branch"}, approval_required_tools={"delete_branch"}, trusted_approver_keys={"alice": h_pub}, receipt_log_path=tmp_path / "mcp.jsonl")
+    live_tok = issue_human_approval_token(approval_id="apr-2", approver_id="alice", approver_priv_key_hex=h_priv, action="delete_branch", params={"branch": "dev"}, ttl_seconds=120)
+    assert "error" in proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "main"}}}, human_approval=live_tok)
+    assert proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "dev"}}}, human_approval=live_tok)["ok"] is True

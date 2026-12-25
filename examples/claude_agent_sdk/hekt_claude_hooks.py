@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, Set
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import verify_dispatch_boundary
+from hekt_nova.governance import issue_human_approval_token, verify_dispatch_boundary, verify_human_approval_token
 
 class HektClaudeAgentHooks:
     """Drop-in PreToolUse / PostToolUse hooks for ClaudeAgentOptions(hooks=...)."""
@@ -19,12 +19,14 @@ class HektClaudeAgentHooks:
         public_key_hex: str,
         allowed_tools: Optional[Set[str]] = None,
         approval_required_tools: Optional[Set[str]] = None,
+        trusted_approver_keys: Optional[Dict[str, str]] = None,
         receipt_log_path: str | Path = "claude_agent_aer1.jsonl",
     ):
         self.private_key_hex = private_key_hex
         self.public_key_hex = public_key_hex
         self.allowed_tools = set(allowed_tools) if allowed_tools is not None else None
         self.approval_required_tools = set(approval_required_tools or {"Bash", "Write", "Edit"})
+        self.trusted_approver_keys = dict(trusted_approver_keys or {})
         self.receipt_log_path = Path(receipt_log_path)
         self._pending_claims: Dict[str, Dict[str, str]] = {}
 
@@ -33,7 +35,7 @@ class HektClaudeAgentHooks:
         tool_name = str(input_data.get("tool_name", "")).strip()
         tool_input = input_data.get("tool_input") or {}
         call_id = str(tool_use_id or f"{tool_name}-default")
-        approved = bool(input_data.get("human_approved", False))
+        approved = verify_human_approval_token(input_data.get("human_approval"), expected_action=tool_name, actual_params=tool_input, trusted_approver_keys=self.trusted_approver_keys)["verified"]
         grant_revoked = bool(input_data.get("grant_revoked", False))
 
         if self.allowed_tools is not None and tool_name not in self.allowed_tools:

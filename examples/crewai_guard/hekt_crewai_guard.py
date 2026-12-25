@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import verify_dispatch_boundary
+from hekt_nova.governance import verify_dispatch_boundary, verify_human_approval_token
 
 class HektCrewAIGuard:
     """Drop-in CrewAI task_callback & pre-task gate (fail-closed separation of duties + AER-1 witness)."""
@@ -32,7 +32,9 @@ class HektCrewAIGuard:
         delegated_permissions: List[str],
         action: str = "execute",
         require_human_approval: bool = False,
-        human_approved: bool = False,
+        human_approval: Dict[str, Any] | None = None,
+        trusted_approver_keys: Dict[str, str] | None = None,
+        task_params: Any = None,
         grant_revoked: bool = False,
     ) -> Dict[str, Any]:
         """Pre-task fail-closed gate: blocks audit role conflicts, missing scopes, revocations & unapproved actions."""
@@ -59,7 +61,7 @@ class HektCrewAIGuard:
             "id": task_id,
             "action": action,
             "actor": agent_id,
-            "approval": "simulated_valid" if human_approved else "absent",
+            "approval": "simulated_valid" if (not require_human_approval or verify_human_approval_token(human_approval, expected_action=action, actual_params=task_params if task_params is not None else {"task_id": task_id, "agent_id": agent_id}, trusted_approver_keys=trusted_approver_keys or {})["verified"]) else "absent",
             "workers": workers,
         }
         if is_transfer:

@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import verify_dispatch_boundary
+from hekt_nova.governance import verify_dispatch_boundary, verify_human_approval_token
 
 class HektAdkToolGuard:
     """Drop-in Google ADK tool lifecycle guard (fail-closed Claim vs Check + AER-1 witness)."""
@@ -18,11 +18,13 @@ class HektAdkToolGuard:
         private_key_hex: str,
         public_key_hex: str,
         require_human_approval: bool = False,
+        trusted_approver_keys: Optional[Dict[str, str]] = None,
         receipt_log_path: str | Path = "google_adk_aer1.jsonl",
     ):
         self.private_key_hex = private_key_hex
         self.public_key_hex = public_key_hex
         self.require_human_approval = require_human_approval
+        self.trusted_approver_keys = dict(trusted_approver_keys or {})
         self.receipt_log_path = Path(receipt_log_path)
         self._pending_claims: Dict[str, Dict[str, str]] = {}
 
@@ -36,7 +38,7 @@ class HektAdkToolGuard:
         ctx = dict(tool_context or {})
         tool_name = getattr(tool, "name", str(tool))
         call_id = str(ctx.get("call_id", f"{tool_name}-default"))
-        approved = bool(ctx.get("human_approved", not self.require_human_approval))
+        approved = True if not self.require_human_approval else verify_human_approval_token(ctx.get("human_approval"), expected_action=tool_name, actual_params=args, trusted_approver_keys=self.trusted_approver_keys)["verified"]
         grant_revoked = bool(ctx.get("grant_revoked", False))
         key_revoked = bool(ctx.get("key_revoked", False))
 

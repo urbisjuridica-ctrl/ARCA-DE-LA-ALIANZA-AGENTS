@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, Optional
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import verify_dispatch_boundary
+from hekt_nova.governance import verify_dispatch_boundary, verify_human_approval_token
 
 def hekt_langgraph_node(
     *,
@@ -15,6 +15,7 @@ def hekt_langgraph_node(
     private_key_hex: str,
     public_key_hex: str,
     require_human_approval: bool = False,
+    trusted_approver_keys: Optional[Dict[str, str]] = None,
     receipt_log_path: str | Path = "langgraph_eu_ai_act_aer1.jsonl",
 ) -> Callable[[Callable[[Dict[str, Any]], Dict[str, Any]]], Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Wraps a LangGraph state-transition node with fail-closed dispatch checks and hash-chained AER-1 receipts."""
@@ -22,7 +23,8 @@ def hekt_langgraph_node(
     def decorator(fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
         @functools.wraps(fn)
         def wrapper(state: Dict[str, Any]) -> Dict[str, Any]:
-            approved = bool(state.get("human_approved", not require_human_approval))
+            clean_state = {k: v for k, v in state.items() if not k.startswith("_") and k != "human_approval"}
+            approved = True if not require_human_approval else verify_human_approval_token(state.get("human_approval"), expected_action=node_name, actual_params=clean_state, trusted_approver_keys=trusted_approver_keys or {})["verified"]
             grant_revoked = bool(state.get("grant_revoked", False))
             key_revoked = bool(state.get("key_revoked", False))
             prev_receipt_hash: Optional[str] = state.get("_last_aer1_metadata_hash")
