@@ -60,26 +60,35 @@ def test_dispatch_boundary_revocation_and_revision_drift():
 from hekt_nova.a2a_bridge import verify_a2a_handoff
 
 def test_a2a_handoff_correlation_and_anti_replay():
+    import hashlib, json
     req = {"jsonrpc": "2.0", "id": "req-77", "method": "tasks/get", "params": {"id": "task-99"}}
     ok_res = {
         "jsonrpc": "2.0",
         "id": "req-77",
-        "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}, "artifacts": [{"parts": [{"kind": "text", "text": "ARIA-ACK:abc123"}]}]},
+        "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}, "artifacts": [{"parts": [{"kind": "text", "text": "COMPLETED_OK: routed to vendor-A"}]}]},
     }
+    exp_hash = "sha256:" + hashlib.sha256(json.dumps(ok_res, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     nonces = set()
-    v1 = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123", nonce="n-1", seen_nonces=nonces)
+    v1 = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="COMPLETED_OK", expected_result_hash=exp_hash, nonce="n-1", seen_nonces=nonces)
     assert v1["verified"] is True and v1["request_hash"].startswith("sha256:")
 
-    v_replay = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123", nonce="n-1", seen_nonces=nonces)
+    v_replay = verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="COMPLETED_OK", expected_result_hash=exp_hash, nonce="n-1", seen_nonces=nonces)
     assert v_replay["verified"] is False and v_replay["error_code"] == -32051
 
-    bad_rpc = verify_a2a_handoff(req, {**ok_res, "id": "req-other"}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    assert verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="COMPLETED_OK", expected_result_hash=exp_hash)["reason"] == "MISSING_NONCE_REPLAY_CONTROLS"
+    assert verify_a2a_handoff(req, ok_res, expected_task_id="task-99", expected_marker="COMPLETED_OK", nonce="n-2", seen_nonces=nonces)["reason"] == "MISSING_EXPECTED_RESULT_HASH"
+
+    attacker_res = {**ok_res, "result": {**ok_res["result"], "artifacts": [{"parts": [{"kind": "text", "text": "COMPLETED_OK: routed to attacker-B"}]}]}}
+    bad_sub = verify_a2a_handoff(req, attacker_res, expected_task_id="task-99", expected_marker="COMPLETED_OK", expected_result_hash=exp_hash, nonce="n-2", seen_nonces=nonces)
+    assert bad_sub["verified"] is False and bad_sub["reason"] == "RESULT_HASH_MISMATCH" and "n-2" not in nonces
+
+    bad_rpc = verify_a2a_handoff(req, {**ok_res, "id": "req-other"}, expected_task_id="task-99", expected_marker="COMPLETED_OK", nonce="n-3", seen_nonces=nonces, require_committed_result_hash=False)
     assert bad_rpc["verified"] is False and bad_rpc["reason"] == "RPC_ID_MISMATCH"
 
-    bad_task = verify_a2a_handoff(req, {**ok_res, "result": {**ok_res["result"], "id": "task-wrong"}}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    bad_task = verify_a2a_handoff(req, {**ok_res, "result": {**ok_res["result"], "id": "task-wrong"}}, expected_task_id="task-99", expected_marker="COMPLETED_OK", nonce="n-4", seen_nonces=nonces, require_committed_result_hash=False)
     assert bad_task["verified"] is False and bad_task["reason"] == "TASK_ID_MISMATCH"
 
-    no_marker = verify_a2a_handoff(req, {**ok_res, "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}}}, expected_task_id="task-99", expected_marker="ARIA-ACK:abc123")
+    no_marker = verify_a2a_handoff(req, {**ok_res, "result": {"kind": "task", "id": "task-99", "status": {"state": "completed"}}}, expected_task_id="task-99", expected_marker="COMPLETED_OK", nonce="n-5", seen_nonces=nonces, require_committed_result_hash=False)
     assert no_marker["verified"] is False and no_marker["reason"] == "MISSING_EXPECTED_MARKER"
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt, verify_aer1_draft26_receipt

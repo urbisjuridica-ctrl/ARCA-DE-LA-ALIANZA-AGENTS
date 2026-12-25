@@ -1,3 +1,4 @@
+import hmac
 import hashlib
 import json
 from typing import Any, Dict, List, Optional
@@ -194,8 +195,11 @@ def verify_a2a_handoff(
     *,
     expected_task_id: Optional[str] = None,
     expected_marker: Optional[str] = None,
+    expected_result_hash: Optional[str] = None,
     nonce: Optional[str] = None,
     seen_nonces: Optional[set] = None,
+    require_committed_result_hash: bool = True,
+    require_nonce_controls: bool = True,
 ) -> Dict[str, Any]:
     """
     Valida de forma cerrada (fail-closed) una entrega A2A:
@@ -218,10 +222,18 @@ def verify_a2a_handoff(
             "result_hash": result_hash,
         }
 
-    if nonce is not None and seen_nonces is not None:
-        if nonce in seen_nonces:
-            return _fail("HEKT_REPLAY_NONCE_REUSED", code=-32051)
-        seen_nonces.add(nonce)
+    if require_nonce_controls and (not isinstance(nonce, str) or not nonce.strip() or seen_nonces is None):
+        return _fail("MISSING_NONCE_REPLAY_CONTROLS", code=-32051)
+    if nonce is not None and seen_nonces is not None and nonce in seen_nonces:
+        return _fail("HEKT_REPLAY_NONCE_REUSED", code=-32051)
+    if require_committed_result_hash and (not isinstance(expected_result_hash, str) or not expected_result_hash.strip()):
+        return _fail("MISSING_EXPECTED_RESULT_HASH")
+    if isinstance(expected_result_hash, str) and expected_result_hash.strip():
+        exp_norm = expected_result_hash.strip().lower()
+        if not exp_norm.startswith("sha256:"):
+            exp_norm = f"sha256:{exp_norm}"
+        if not hmac.compare_digest(result_hash, exp_norm):
+            return _fail("RESULT_HASH_MISMATCH")
 
     req_id = request_payload.get("id")
     res_id = response_payload.get("id")
@@ -257,6 +269,9 @@ def verify_a2a_handoff(
     joined = "\n".join(collected_texts)
     if expected_marker and expected_marker not in joined:
         return _fail("MISSING_EXPECTED_MARKER")
+
+    if nonce is not None and seen_nonces is not None:
+        seen_nonces.add(nonce)
 
     return {
         "verified": True,
