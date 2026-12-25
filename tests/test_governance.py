@@ -709,3 +709,13 @@ def test_v323_rejects_excessive_ttl_and_insufficient_replay_retention(tmp_path):
     tok = issue_human_approval_token(approval_id="apr-2h", approver_id="alice", approver_priv_key_hex=h_priv, action="pay", params={"eur": 10}, ttl_seconds=7200, now_ts=1000)
     short_store = SqliteNonceStore(str(tmp_path / "short_apr.sqlite3"), retention_seconds=3600)
     assert verify_human_approval_token(tok, expected_action="pay", actual_params={"eur": 10}, trusted_approver_keys={"alice": h_pub}, used_approval_ids=short_store, now_ts=1005)["reason"] == "INSUFFICIENT_APPROVAL_RETENTION"
+
+def test_v324_rejects_approval_at_exact_expiration_second(tmp_path):
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
+    from hekt_nova.nonce_store import SqliteNonceStore
+
+    h_priv, h_pub = generate_keypair()
+    store = SqliteNonceStore(str(tmp_path / "apr324.sqlite3"), retention_seconds=90000)
+    tok = issue_human_approval_token(approval_id="apr-324-1", approver_id="alice", approver_priv_key_hex=h_priv, action="pay", params={"eur": 10}, ttl_seconds=86400, now_ts=1000)
+    assert verify_human_approval_token(tok, expected_action="pay", actual_params={"eur": 10}, trusted_approver_keys={"alice": h_pub}, used_approval_ids=store, now_ts=87400)["reason"] == "HUMAN_APPROVAL_EXPIRED"

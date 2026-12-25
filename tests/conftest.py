@@ -15,3 +15,15 @@ def _isolate_witness_ledger(tmp_path, monkeypatch):
             if callable(fn) and getattr(fn, "__defaults__", None) and "witness_ledger.jsonl" in fn.__defaults__:
                 defs = tuple(iso if d == "witness_ledger.jsonl" else d for d in fn.__defaults__)
                 monkeypatch.setattr(fn, "__defaults__", defs)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _restore_tracked_witness_ledger():
+    from pathlib import Path
+    p = Path("witness_ledger.jsonl")
+    orig = p.read_bytes() if p.exists() else None
+    yield
+    if orig is not None:
+        p.write_bytes(orig)
+    elif p.exists():
+        p.unlink()
