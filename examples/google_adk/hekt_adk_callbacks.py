@@ -40,7 +40,7 @@ class HektAdkToolGuard:
         ctx = dict(tool_context or {})
         tool_name = getattr(tool, "name", str(tool))
         call_id = str(ctx.get("call_id", f"{tool_name}-default"))
-        approved = True if not self.require_human_approval else verify_human_approval_token(ctx.get("human_approval"), expected_action=tool_name, actual_params=args, trusted_approver_keys=self.trusted_approver_keys, used_approval_ids=self._approval_store)["verified"]
+        approved = True if not self.require_human_approval else verify_human_approval_token(ctx.get("human_approval"), expected_action=tool_name, actual_params=args, trusted_approver_keys=self.trusted_approver_keys, expected_agent_id=ctx.get("agent_id"), expected_task_id=ctx.get("task_id"), used_approval_ids=self._approval_store)["verified"]
         grant_revoked = bool(ctx.get("grant_revoked", False))
         key_revoked = bool(ctx.get("key_revoked", False))
 

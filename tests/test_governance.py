@@ -334,7 +334,7 @@ def test_claude_agent_sdk_dropin_hooks_and_aer1_receipt(tmp_path):
     denied_unapproved = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}, tool_use_id="t2")
     assert denied_unapproved["hookSpecificOutput"]["permissionDecision"] == "deny"
 
-    tok = issue_human_approval_token(approval_id="a5", approver_id="op", approver_priv_key_hex=h_priv, action="Bash", params={"command": "ls"})
+    tok = issue_human_approval_token(approval_id="a5", approver_id="op", approver_priv_key_hex=h_priv, action="Bash", params={"command": "ls"}, task_id="t3")
     allowed = hooks.pre_tool_use({"tool_name": "Bash", "tool_input": {"command": "ls"}, "human_approval": tok}, tool_use_id="t3")
     assert allowed["hookSpecificOutput"]["permissionDecision"] == "allow"
     hooks.post_tool_use({"tool_name": "Bash", "tool_response": {"stdout": "ok"}}, tool_use_id="t3")
@@ -673,3 +673,25 @@ def test_v320_default_header_allowlist_and_bound_human_approval(tmp_path, monkey
     assert "error" in proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "main"}}}, human_approval=live_tok)
     assert proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "dev"}}}, human_approval=live_tok)["ok"] is True
     assert "HUMAN_APPROVAL_REPLAYED" in proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "dev"}}}, human_approval=live_tok)["error"]["message"]
+
+def test_v322_human_approval_binds_agent_id_and_task_id(tmp_path):
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
+    from hekt_nova.nonce_store import SqliteNonceStore
+
+    h_priv, h_pub = generate_keypair()
+    store = SqliteNonceStore(str(tmp_path / "apr322.sqlite3"), retention_seconds=3600)
+    tok = issue_human_approval_token(
+        approval_id="apr-322-1",
+        approver_id="alice",
+        approver_priv_key_hex=h_priv,
+        action="deploy_prod",
+        params={"version": "3.2.2"},
+        agent_id="ops-agent",
+        task_id="T-322",
+        ttl_seconds=300,
+    )
+    assert verify_human_approval_token(tok, expected_action="deploy_prod", actual_params={"version": "3.2.2"}, trusted_approver_keys={"alice": h_pub}, expected_agent_id="other-agent", expected_task_id="T-322", used_approval_ids=store)["reason"] == "HUMAN_APPROVAL_AGENT_MISMATCH"
+    assert verify_human_approval_token(tok, expected_action="deploy_prod", actual_params={"version": "3.2.2"}, trusted_approver_keys={"alice": h_pub}, expected_agent_id="ops-agent", expected_task_id="T-999", used_approval_ids=store)["reason"] == "HUMAN_APPROVAL_TASK_MISMATCH"
+    ok = verify_human_approval_token(tok, expected_action="deploy_prod", actual_params={"version": "3.2.2"}, trusted_approver_keys={"alice": h_pub}, expected_agent_id="ops-agent", expected_task_id="T-322", used_approval_ids=store)
+    assert ok["verified"] is True

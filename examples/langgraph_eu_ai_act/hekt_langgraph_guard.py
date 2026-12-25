@@ -26,7 +26,7 @@ def hekt_langgraph_node(
         @functools.wraps(fn)
         def wrapper(state: Dict[str, Any]) -> Dict[str, Any]:
             clean_state = {k: v for k, v in state.items() if not k.startswith("_") and k != "human_approval"}
-            approved = True if not require_human_approval else verify_human_approval_token(state.get("human_approval"), expected_action=node_name, actual_params=clean_state, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=_approval_store)["verified"]
+            approved = True if not require_human_approval else verify_human_approval_token(state.get("human_approval"), expected_action=node_name, actual_params=clean_state, trusted_approver_keys=trusted_approver_keys or {}, expected_agent_id=state.get("_agent_id"), expected_task_id=state.get("_task_id"), used_approval_ids=_approval_store)["verified"]
             grant_revoked = bool(state.get("grant_revoked", False))
             key_revoked = bool(state.get("key_revoked", False))
             prev_receipt_hash: Optional[str] = state.get("_last_aer1_metadata_hash")

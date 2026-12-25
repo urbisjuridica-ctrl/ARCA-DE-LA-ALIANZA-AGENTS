@@ -63,7 +63,7 @@ class HektCrewAIGuard:
             "id": task_id,
             "action": action,
             "actor": agent_id,
-            "approval": "simulated_valid" if (not require_human_approval or verify_human_approval_token(human_approval, expected_action=action, actual_params=task_params if task_params is not None else {"task_id": task_id, "agent_id": agent_id}, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=self._approval_store)["verified"]) else "absent",
+            "approval": "simulated_valid" if (not require_human_approval or verify_human_approval_token(human_approval, expected_action=action, actual_params=task_params if task_params is not None else {"task_id": task_id, "agent_id": agent_id}, trusted_approver_keys=trusted_approver_keys or {}, expected_agent_id=agent_id, expected_task_id=task_id, used_approval_ids=self._approval_store)["verified"]) else "absent",
             "workers": workers,
         }
         if is_transfer:

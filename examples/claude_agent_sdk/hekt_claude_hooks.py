@@ -37,7 +37,7 @@ class HektClaudeAgentHooks:
         tool_name = str(input_data.get("tool_name", "")).strip()
         tool_input = input_data.get("tool_input") or {}
         call_id = str(tool_use_id or f"{tool_name}-default")
-        approved = verify_human_approval_token(input_data.get("human_approval"), expected_action=tool_name, actual_params=tool_input, trusted_approver_keys=self.trusted_approver_keys, used_approval_ids=self._approval_store)["verified"]
+        approved = verify_human_approval_token(input_data.get("human_approval"), expected_action=tool_name, actual_params=tool_input, trusted_approver_keys=self.trusted_approver_keys, expected_agent_id=input_data.get("agent_id"), expected_task_id=tool_use_id, used_approval_ids=self._approval_store)["verified"]
         grant_revoked = bool(input_data.get("grant_revoked", False))
 
         if self.allowed_tools is not None and tool_name not in self.allowed_tools:
