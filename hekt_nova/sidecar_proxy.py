@@ -31,6 +31,7 @@ def create_sidecar_server(
         fd, sqlite_db_path = tempfile.mkstemp(prefix="hekt_sidecar_", suffix=".db")
         os.close(fd)
     store_lock = threading.Lock()
+    chain_store = SqliteNonceStore(sqlite_db_path, retention_seconds=900)
 
     class SidecarHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -75,7 +76,10 @@ def create_sidecar_server(
                 if chain_hdr:
                     try:
                         chain_items = json.loads(chain_hdr)
-                        verify_delegation_chain(chain_items, trusted_keys=trusted_keys, seen_nonces=set())
+                        with store_lock:
+                            if not chain_store.add_if_absent("chain:" + __import__("hashlib").sha256(chain_hdr.encode("utf-8")).hexdigest()):
+                                raise PermissionError("REPLAY_DELEGATION_CHAIN")
+                            verify_delegation_chain(chain_items, trusted_keys=trusted_keys, nonce_store=chain_store)
                     except Exception as exc:
                         reason = getattr(exc, "reason", str(exc))
                         if ledger_path:

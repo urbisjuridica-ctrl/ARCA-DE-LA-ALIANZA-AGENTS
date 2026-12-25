@@ -95,7 +95,7 @@ export function verifyMessage(message, opts = {}) {
   }
   if (HIGH_TRUST_DOMAINS.has(dom) && !("sig" in fields)) return { status: "REJECTED", reason: "SIGNATURE_REQUIRED_FOR_DOMAIN" };
   if ("sig" in fields) {
-    if (!trustedKeys || !("kid" in fields) || !Object.hasOwn(trustedKeys, fields.kid)) return { status: "UNVERIFIED", reason: "UNTRUSTED_OR_MISSING_KEY" };
+    if (!trustedKeys || !("kid" in fields) || !Object.hasOwn(trustedKeys, fields.kid)) return { status: "REJECTED", reason: !("kid" in fields) ? "MISSING_KEY_ID" : "UNKNOWN_KEY_ID" };
     if (expectedAudience !== null && fields.aud !== expectedAudience) return { status: "REJECTED", reason: "AUDIENCE_MISMATCH" };
     if ("nonce" in fields && seenNonces !== null) {
       const nk = `${trustedKeys[fields.kid]}:${fields.kid}:${fields.nonce}`;

@@ -719,3 +719,73 @@ def test_v324_rejects_approval_at_exact_expiration_second(tmp_path):
     store = SqliteNonceStore(str(tmp_path / "apr324.sqlite3"), retention_seconds=90000)
     tok = issue_human_approval_token(approval_id="apr-324-1", approver_id="alice", approver_priv_key_hex=h_priv, action="pay", params={"eur": 10}, ttl_seconds=86400, now_ts=1000)
     assert verify_human_approval_token(tok, expected_action="pay", actual_params={"eur": 10}, trusted_approver_keys={"alice": h_pub}, used_approval_ids=store, now_ts=87400)["reason"] == "HUMAN_APPROVAL_EXPIRED"
+
+def test_v330_redteam_remediation_pqc_binding_sidecar_chain_replay_and_ts_parity(tmp_path):
+    import hashlib, json, os, subprocess, threading, time, urllib.error, urllib.request
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import pytest
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
+    from hekt_nova.hekt_external_verifier import parse_hekt_header
+    from hekt_nova.crypto_signer import sign_header_payload, generate_keypair
+    from hekt_nova.delegation_chain import emit_root_delegation
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    c_priv, c_pub = generate_keypair()
+    emitter = SignedAgentEmitter("victim-agent", key_id="k1", audience="aud-A")
+    emitter.priv_hex, emitter.pub_hex = c_priv, c_pub
+    emitter.trusted_keys = {"k1": c_pub}
+    pqc = HybridPqcBackend(
+        algorithm="ML-DSA-65",
+        sign_fn=lambda msg: hashlib.sha256(b"PQKEY:" + msg).digest(),
+        verify_fn=lambda msg, sig, pub: sig == hashlib.sha256(b"PQKEY:" + msg).digest(),
+    )
+    body = '{"amount": 100, "to": "acct-1"}'
+    orig = emit_hybrid_pqc_message(emitter, pqc, "pq-priv", "pqk1", "AUD", "ATTEST_ARTIFACT", fields={"task_id": "T-1"}, body=body)
+    parsed, _ = parse_hekt_header(orig["message"].splitlines()[0])
+    forged_ts = str(int(time.time()) + 100)
+    ordered = [
+        "kid=k1", "aud=aud-ATTACKER", f"ts={forged_ts}", f"nonce={os.urandom(8).hex()}",
+        "agent=victim-agent", "task_id=T-STOLEN-FUNDS",
+        f"pq_alg={parsed.fields['pq_alg']}", f"pq_kid={parsed.fields['pq_kid']}", f"pq_sig={parsed.fields['pq_sig']}",
+        f"sha256={hashlib.sha256(body.encode()).hexdigest()}",
+    ]
+    uhdr = f"[H::AUD] {' | '.join(ordered)} -> emit=ATTEST_ARTIFACT"
+    forged_full = f"[H::AUD] {' | '.join(ordered)} | sig={sign_header_payload(uhdr, c_priv)} -> emit=ATTEST_ARTIFACT\n{body}"
+    with pytest.raises(PermissionError, match="INVALID_PQC_SIGNATURE"):
+        verify_hybrid_pqc_message(forged_full, trusted_classical_keys={"k1": c_pub}, trusted_pqc_keys={"pqk1": "aabb"}, pqc_backend=pqc, expected_audience="aud-ATTACKER", seen_nonces=set())
+
+    chain = emit_root_delegation(emitter, "AGT", "REGISTER_PRESENCE", ["REGISTER_PRESENCE"])
+    assert len(chain) == 1
+
+    class UpHandler(BaseHTTPRequestHandler):
+        def log_message(self, *a): return
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            raw = b'{"jsonrpc":"2.0","id":1,"result":{"ok":true}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    up = HTTPServer(("127.0.0.1", 0), UpHandler)
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+    sc = create_sidecar_server("127.0.0.1", 0, f"http://127.0.0.1:{up.server_port}", {"k1": c_pub}, "aud-A", sqlite_db_path=str(tmp_path / "sc.db"))
+    threading.Thread(target=sc.serve_forever, daemon=True).start()
+    try:
+        m1 = emitter.emit_verified("A2A", "SEND_TASK", {"task_id": "t-sc-1"}, body='{"jsonrpc":"2.0","id":1}')["message"]
+        req1 = urllib.request.Request(f"http://127.0.0.1:{sc.server_port}/a2a", data=b'{"jsonrpc":"2.0","id":1}', headers={"Content-Type": "application/json", "X-HEKT-Header": m1.splitlines()[0], "X-HEKT-Chain": json.dumps(chain)}, method="POST")
+        with urllib.request.urlopen(req1) as r1:
+            assert r1.status == 200
+        m2 = emitter.emit_verified("A2A", "SEND_TASK", {"task_id": "t-sc-2"}, body='{"jsonrpc":"2.0","id":2}')["message"]
+        req2 = urllib.request.Request(f"http://127.0.0.1:{sc.server_port}/a2a", data=b'{"jsonrpc":"2.0","id":2}', headers={"Content-Type": "application/json", "X-HEKT-Header": m2.splitlines()[0], "X-HEKT-Chain": json.dumps(chain)}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(req2)
+        assert exc.value.code == 403
+    finally:
+        sc.shutdown()
+        up.shutdown()
+
+    out = subprocess.check_output(["node", "-e", 'import("./packages/hekt-nova-ts/src/verifier.mjs").then(m=>console.log(JSON.stringify(m.verifyMessage("[H::AGT] kid=unknown-kid | sig=' + "a"*128 + ' -> emit=REGISTER_PRESENCE",{trustedKeys:{"other-kid":"' + "bb"*32 + '"}}))))'], text=True)
+    assert json.loads(out)["status"] == "REJECTED"

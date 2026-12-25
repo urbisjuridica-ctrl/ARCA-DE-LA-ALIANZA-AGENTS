@@ -51,9 +51,10 @@ class HybridPqcBackend:
                 return bool(verifier.verify(payload, sig_bytes, pub_bytes))
         return False
 
-def _canonical_pqc_binding_bytes(domain: str, action: str, pq_alg: str, pq_kid: str, body: Optional[str]) -> bytes:
+def _canonical_pqc_binding_bytes(domain: str, action: str, pq_alg: str, pq_kid: str, body: Optional[str], header_fields: Optional[Dict[str, str]] = None) -> bytes:
     canon_body = canonicalize_text_bytes(body or "").decode("utf-8")
-    return f"{domain}|{action}|{pq_alg}|{pq_kid}\n{canon_body}".encode("utf-8")
+    bound_meta = "|".join(f"{k}={v}" for k, v in sorted((header_fields or {}).items()) if k not in ("sig", "pq_sig"))
+    return f"{domain}|{action}|{pq_alg}|{pq_kid}|{bound_meta}\n{canon_body}".encode("utf-8")
 
 def emit_hybrid_pqc_message(
     classical_emitter: SignedAgentEmitter,
@@ -66,15 +67,18 @@ def emit_hybrid_pqc_message(
     body: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Emite un mensaje doblemente firmado: Ed25519 (clásico) + ML-DSA-65 (post-cuántico)."""
-    binding = _canonical_pqc_binding_bytes(domain, action, pqc_backend.algorithm, pqc_kid, body)
-    pq_sig_hex = pqc_backend.sign(binding, pqc_priv_hex)
-    merged_fields = {
-        "pq_alg": pqc_backend.algorithm,
-        "pq_kid": pqc_kid,
-        "pq_sig": pq_sig_hex,
-        **(fields or {}),
-    }
-    res = classical_emitter.emit_verified(domain, action, merged_fields, body=body)
+    from hekt_nova.crypto_signer import sign_header_payload
+    probe = classical_emitter.emit_verified(domain, action, {"pq_alg": pqc_backend.algorithm, "pq_kid": pqc_kid, "pq_sig": "00", **(fields or {})}, body=body)
+    probe_parsed, _ = parse_hekt_header(probe["message"].splitlines()[0])
+    bound_fields = {**probe_parsed.fields}
+    binding = _canonical_pqc_binding_bytes(domain, action, pqc_backend.algorithm, pqc_kid, body, bound_fields)
+    bound_fields["pq_sig"] = pqc_backend.sign(binding, pqc_priv_hex)
+    ordered = [f"{k}={v}" for k, v in bound_fields.items() if k != "sig"]
+    uhdr = f"[H::{domain.upper()}] {' | '.join(ordered)} -> emit={action.upper()}"
+    new_sig = sign_header_payload(uhdr, classical_emitter.priv_hex)
+    full_hdr = f"[H::{domain.upper()}] {' | '.join(ordered)} | sig={new_sig} -> emit={action.upper()}"
+    full_msg = f"{full_hdr}\n{body}" if body else full_hdr
+    res = {**probe, "header": full_hdr, "message": full_msg, "signature": new_sig}
     if res["status"] == "VALID":
         res["reason"] = "OK_HYBRID_PQC"
     return res
@@ -117,7 +121,7 @@ def verify_hybrid_pqc_message(
     if classical_res.status != "VALID":
         raise PermissionError(f"CLASSICAL_ED25519_FAILED:{classical_res.reason}")
 
-    binding = _canonical_pqc_binding_bytes(parsed.domains[0], parsed.action, pq_alg, pq_kid, body)
+    binding = _canonical_pqc_binding_bytes(parsed.domains[0], parsed.action, pq_alg, pq_kid, body, parsed.fields)
     if not pqc_backend.verify(binding, pq_sig, trusted_pqc_keys[pq_kid]):
         raise PermissionError("INVALID_PQC_SIGNATURE")
     return classical_res

@@ -33,9 +33,10 @@ def emit_root_delegation(
         "depth": "0",
         "parent_sha256": ZERO_PARENT_HASH,
         "scope": ",".join(scope_list),
+        "nonce": __import__("os").urandom(12).hex(),
         **(fields or {}),
     }
-    res = emitter.emit_verified(domain, action, hop_fields, body=body)
+    res = emitter.emit_verified(domain, action, hop_fields, body=body or "")
     if res["status"] != "VALID":
         raise DelegationChainError(res["reason"], hop_index=0)
     return [res["message"]]
@@ -72,9 +73,10 @@ def extend_delegation_hop(
         "depth": str(parent_depth + 1),
         "parent_sha256": parent_digest,
         "scope": ",".join(child_scope),
+        "nonce": __import__("os").urandom(12).hex(),
         **(fields or {}),
     }
-    res = emitter.emit_verified(domain, action, hop_fields, body=body)
+    res = emitter.emit_verified(domain, action, hop_fields, body=body or "")
     if res["status"] != "VALID":
         raise DelegationChainError(res["reason"], hop_index=len(chain))
     return [*chain, res["message"]]
