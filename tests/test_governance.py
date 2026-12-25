@@ -695,3 +695,17 @@ def test_v322_human_approval_binds_agent_id_and_task_id(tmp_path):
     assert verify_human_approval_token(tok, expected_action="deploy_prod", actual_params={"version": "3.2.2"}, trusted_approver_keys={"alice": h_pub}, expected_agent_id="ops-agent", expected_task_id="T-999", used_approval_ids=store)["reason"] == "HUMAN_APPROVAL_TASK_MISMATCH"
     ok = verify_human_approval_token(tok, expected_action="deploy_prod", actual_params={"version": "3.2.2"}, trusted_approver_keys={"alice": h_pub}, expected_agent_id="ops-agent", expected_task_id="T-322", used_approval_ids=store)
     assert ok["verified"] is True
+
+def test_v323_rejects_excessive_ttl_and_insufficient_replay_retention(tmp_path):
+    import pytest
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
+    from hekt_nova.nonce_store import SqliteNonceStore
+
+    h_priv, h_pub = generate_keypair()
+    with pytest.raises(ValueError):
+        issue_human_approval_token(approval_id="apr-48h", approver_id="alice", approver_priv_key_hex=h_priv, action="pay", params={"eur": 10}, ttl_seconds=172800)
+
+    tok = issue_human_approval_token(approval_id="apr-2h", approver_id="alice", approver_priv_key_hex=h_priv, action="pay", params={"eur": 10}, ttl_seconds=7200, now_ts=1000)
+    short_store = SqliteNonceStore(str(tmp_path / "short_apr.sqlite3"), retention_seconds=3600)
+    assert verify_human_approval_token(tok, expected_action="pay", actual_params={"eur": 10}, trusted_approver_keys={"alice": h_pub}, used_approval_ids=short_store, now_ts=1005)["reason"] == "INSUFFICIENT_APPROVAL_RETENTION"

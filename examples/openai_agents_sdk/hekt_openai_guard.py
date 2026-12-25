@@ -26,7 +26,9 @@ def hekt_verified_tool(
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             tok = kwargs.pop("_human_approval", None)
-            approved = True if not require_human_approval else verify_human_approval_token(tok, expected_action=tool_name, actual_params={"args": list(args), "kwargs": kwargs}, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=_approval_store)["verified"]
+            exp_agent = kwargs.pop("_agent_id", None)
+            exp_task = kwargs.pop("_task_id", None)
+            approved = True if not require_human_approval else verify_human_approval_token(tok, expected_action=tool_name, actual_params={"args": list(args), "kwargs": kwargs}, trusted_approver_keys=trusted_approver_keys or {}, expected_agent_id=exp_agent, expected_task_id=exp_task, used_approval_ids=_approval_store)["verified"]
             grant_status = kwargs.pop("_grant_status", "active")
             key_status = kwargs.pop("_key_status", "active")
 

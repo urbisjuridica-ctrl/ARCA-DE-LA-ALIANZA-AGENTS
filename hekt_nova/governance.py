@@ -99,7 +99,7 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
     legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
     return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.2.2") -> Dict[str, Any]:
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.2.3") -> Dict[str, Any]:
     assessment = evaluate_governance(scenario)
     payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
     if include_inputs:
@@ -172,11 +172,15 @@ def issue_human_approval_token(
     agent_id: Optional[str] = None,
     task_id: Optional[str] = None,
     ttl_seconds: int = 300,
+    max_ttl_seconds: int = 86400,
     now_ts: Optional[int] = None,
 ) -> Dict[str, Any]:
     from hekt_nova.crypto_signer import sign_header_payload
     iat = int(time.time()) if now_ts is None else int(now_ts)
-    exp = iat + max(1, int(ttl_seconds))
+    ttl_val = int(ttl_seconds)
+    if ttl_val <= 0 or ttl_val > int(max_ttl_seconds):
+        raise ValueError(f"ttl_seconds must be between 1 and {int(max_ttl_seconds)}")
+    exp = iat + ttl_val
     p_sha = compute_action_params_sha256(action, params)
     aid_s, tid_s = str(agent_id or ""), str(task_id or "")
     preimage = f"[H::ETH] approval_id={approval_id} | approver={approver_id} | agent_id={aid_s} | task_id={tid_s} | action={action} | params_sha256={p_sha} | iat={iat} | exp={exp} -> emit=APPROVE_ACTION"
@@ -242,6 +246,9 @@ def verify_human_approval_token(
         if not aid:
             return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
         if hasattr(used_approval_ids, "add_if_absent"):
+            ret = getattr(used_approval_ids, "retention_seconds", None)
+            if isinstance(ret, int) and ret < max(1, exp - now):
+                return {"verified": False, "reason": "INSUFFICIENT_APPROVAL_RETENTION"}
             if not used_approval_ids.add_if_absent(f"apr:{aid}", now_ts=now):
                 return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
         else:
