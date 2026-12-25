@@ -45,7 +45,7 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
 def to_aer1_draft26_receipt(
     raw_output_bytes: bytes,
     tool_name: str = "hekt_nova_verifier",
-    tool_version: str = "3.2.0",
+    tool_version: str = "3.2.1",
     tool_scope: str = "deterministic-audit",
     provenance_class: str = "LOGGED BY AGENT",
     verification_status: str = "not checked",

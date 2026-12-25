@@ -20,11 +20,13 @@ def hekt_verified_tool(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator compatible with OpenAI Agents SDK @function_tool (fail-closed Claim vs Check + AER-1)."""
 
+    from hekt_nova.nonce_store import SqliteNonceStore
+    _approval_store = SqliteNonceStore(str(receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             tok = kwargs.pop("_human_approval", None)
-            approved = True if not require_human_approval else verify_human_approval_token(tok, expected_action=tool_name, actual_params={"args": list(args), "kwargs": kwargs}, trusted_approver_keys=trusted_approver_keys or {})["verified"]
+            approved = True if not require_human_approval else verify_human_approval_token(tok, expected_action=tool_name, actual_params={"args": list(args), "kwargs": kwargs}, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=_approval_store)["verified"]
             grant_status = kwargs.pop("_grant_status", "active")
             key_status = kwargs.pop("_key_status", "active")
 

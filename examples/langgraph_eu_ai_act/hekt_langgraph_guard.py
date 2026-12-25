@@ -20,11 +20,13 @@ def hekt_langgraph_node(
 ) -> Callable[[Callable[[Dict[str, Any]], Dict[str, Any]]], Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Wraps a LangGraph state-transition node with fail-closed dispatch checks and hash-chained AER-1 receipts."""
 
+    from hekt_nova.nonce_store import SqliteNonceStore
+    _approval_store = SqliteNonceStore(str(receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
     def decorator(fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
         @functools.wraps(fn)
         def wrapper(state: Dict[str, Any]) -> Dict[str, Any]:
             clean_state = {k: v for k, v in state.items() if not k.startswith("_") and k != "human_approval"}
-            approved = True if not require_human_approval else verify_human_approval_token(state.get("human_approval"), expected_action=node_name, actual_params=clean_state, trusted_approver_keys=trusted_approver_keys or {})["verified"]
+            approved = True if not require_human_approval else verify_human_approval_token(state.get("human_approval"), expected_action=node_name, actual_params=clean_state, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=_approval_store)["verified"]
             grant_revoked = bool(state.get("grant_revoked", False))
             key_revoked = bool(state.get("key_revoked", False))
             prev_receipt_hash: Optional[str] = state.get("_last_aer1_metadata_hash")

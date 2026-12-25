@@ -22,6 +22,8 @@ class HektCrewAIGuard:
         self.private_key_hex = private_key_hex
         self.public_key_hex = public_key_hex
         self.receipt_log_path = Path(receipt_log_path)
+        from hekt_nova.nonce_store import SqliteNonceStore
+        self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
 
     def authorize_task(
         self,
@@ -61,7 +63,7 @@ class HektCrewAIGuard:
             "id": task_id,
             "action": action,
             "actor": agent_id,
-            "approval": "simulated_valid" if (not require_human_approval or verify_human_approval_token(human_approval, expected_action=action, actual_params=task_params if task_params is not None else {"task_id": task_id, "agent_id": agent_id}, trusted_approver_keys=trusted_approver_keys or {})["verified"]) else "absent",
+            "approval": "simulated_valid" if (not require_human_approval or verify_human_approval_token(human_approval, expected_action=action, actual_params=task_params if task_params is not None else {"task_id": task_id, "agent_id": agent_id}, trusted_approver_keys=trusted_approver_keys or {}, used_approval_ids=self._approval_store)["verified"]) else "absent",
             "workers": workers,
         }
         if is_transfer:

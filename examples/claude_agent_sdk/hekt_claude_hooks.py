@@ -28,6 +28,8 @@ class HektClaudeAgentHooks:
         self.approval_required_tools = set(approval_required_tools or {"Bash", "Write", "Edit"})
         self.trusted_approver_keys = dict(trusted_approver_keys or {})
         self.receipt_log_path = Path(receipt_log_path)
+        from hekt_nova.nonce_store import SqliteNonceStore
+        self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
         self._pending_claims: Dict[str, Dict[str, str]] = {}
 
     def pre_tool_use(self, input_data: Dict[str, Any], tool_use_id: Optional[str] = None, context: Any = None) -> Dict[str, Any]:
@@ -35,7 +37,7 @@ class HektClaudeAgentHooks:
         tool_name = str(input_data.get("tool_name", "")).strip()
         tool_input = input_data.get("tool_input") or {}
         call_id = str(tool_use_id or f"{tool_name}-default")
-        approved = verify_human_approval_token(input_data.get("human_approval"), expected_action=tool_name, actual_params=tool_input, trusted_approver_keys=self.trusted_approver_keys)["verified"]
+        approved = verify_human_approval_token(input_data.get("human_approval"), expected_action=tool_name, actual_params=tool_input, trusted_approver_keys=self.trusted_approver_keys, used_approval_ids=self._approval_store)["verified"]
         grant_revoked = bool(input_data.get("grant_revoked", False))
 
         if self.allowed_tools is not None and tool_name not in self.allowed_tools:

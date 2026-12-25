@@ -99,7 +99,7 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
     legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
     return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.2.0") -> Dict[str, Any]:
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.2.1") -> Dict[str, Any]:
     assessment = evaluate_governance(scenario)
     payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
     if include_inputs:
@@ -195,7 +195,8 @@ def verify_human_approval_token(
     expected_action: str,
     actual_params: Any,
     trusted_approver_keys: Dict[str, str],
-    used_approval_ids: Optional[set] = None,
+    used_approval_ids: Optional[Any] = None,
+    require_replay_protection: bool = True,
     now_ts: Optional[int] = None,
 ) -> Dict[str, Any]:
     from hekt_nova.crypto_signer import verify_header_signature
@@ -223,8 +224,16 @@ def verify_human_approval_token(
         return {"verified": False, "reason": "HUMAN_APPROVAL_ACTION_MISMATCH"}
     if p_sha != compute_action_params_sha256(expected_action, actual_params):
         return {"verified": False, "reason": "HUMAN_APPROVAL_PARAMS_MISMATCH"}
+    if require_replay_protection and used_approval_ids is None:
+        return {"verified": False, "reason": "MISSING_APPROVAL_REPLAY_STORE"}
     if used_approval_ids is not None:
-        if not aid or aid in used_approval_ids:
+        if not aid:
             return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
-        used_approval_ids.add(aid)
+        if hasattr(used_approval_ids, "add_if_absent"):
+            if not used_approval_ids.add_if_absent(f"apr:{aid}", now_ts=now):
+                return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
+        else:
+            if aid in used_approval_ids:
+                return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
+            used_approval_ids.add(aid)
     return {"verified": True, "reason": "HUMAN_APPROVAL_VERIFIED", "approval_id": aid, "approver_id": approver_id, "params_sha256": p_sha}

@@ -204,7 +204,8 @@ def test_google_adk_dropin_callbacks_and_aer1_receipt(tmp_path):
     revoked = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c2", "human_approval": tok, "grant_revoked": True})
     assert revoked is not None and revoked["error_code"] == -32056
 
-    allowed = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3", "human_approval": tok})
+    tok3 = issue_human_approval_token(approval_id="a2b", approver_id="op", approver_priv_key_hex=h_priv, action="provision_cluster", params={"nodes": 3})
+    allowed = guard.before_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3", "human_approval": tok3})
     assert allowed is None
     guard.after_tool_callback("provision_cluster", {"nodes": 3}, {"call_id": "c3"}, {"cluster_id": "gke-09"})
 
@@ -663,11 +664,12 @@ def test_v320_default_header_allowlist_and_bound_human_approval(tmp_path, monkey
     h_priv, h_pub = generate_keypair()
     srv_priv, srv_pub = generate_keypair()
     tok = issue_human_approval_token(approval_id="apr-1", approver_id="alice", approver_priv_key_hex=h_priv, action="delete_branch", params={"branch": "dev"}, ttl_seconds=60, now_ts=1000)
-    assert verify_human_approval_token(True, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010)["reason"] == "HUMAN_APPROVAL_INVALID_OR_UNBOUND"
-    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "main"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010)["reason"] == "HUMAN_APPROVAL_PARAMS_MISMATCH"
-    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1061)["reason"] == "HUMAN_APPROVAL_EXPIRED"
+    assert verify_human_approval_token(True, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010, require_replay_protection=False)["reason"] == "HUMAN_APPROVAL_INVALID_OR_UNBOUND"
+    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "main"}, trusted_approver_keys={"alice": h_pub}, now_ts=1010, require_replay_protection=False)["reason"] == "HUMAN_APPROVAL_PARAMS_MISMATCH"
+    assert verify_human_approval_token(tok, expected_action="delete_branch", actual_params={"branch": "dev"}, trusted_approver_keys={"alice": h_pub}, now_ts=1061, require_replay_protection=False)["reason"] == "HUMAN_APPROVAL_EXPIRED"
 
     proxy = HektMcpAuditWrapper(lambda r: {"ok": True}, private_key_hex=srv_priv, public_key_hex=srv_pub, allowed_tools={"delete_branch"}, approval_required_tools={"delete_branch"}, trusted_approver_keys={"alice": h_pub}, receipt_log_path=tmp_path / "mcp.jsonl")
     live_tok = issue_human_approval_token(approval_id="apr-2", approver_id="alice", approver_priv_key_hex=h_priv, action="delete_branch", params={"branch": "dev"}, ttl_seconds=120)
     assert "error" in proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "main"}}}, human_approval=live_tok)
     assert proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "dev"}}}, human_approval=live_tok)["ok"] is True
+    assert "HUMAN_APPROVAL_REPLAYED" in proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "delete_branch", "arguments": {"branch": "dev"}}}, human_approval=live_tok)["error"]["message"]

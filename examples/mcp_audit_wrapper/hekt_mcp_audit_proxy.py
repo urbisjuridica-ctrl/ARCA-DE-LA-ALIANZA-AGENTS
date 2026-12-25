@@ -30,6 +30,8 @@ class HektMcpAuditWrapper:
         self.approval_required_tools = set(approval_required_tools or ())
         self.trusted_approver_keys = dict(trusted_approver_keys or {})
         self.receipt_log_path = Path(receipt_log_path)
+        from hekt_nova.nonce_store import SqliteNonceStore
+        self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
 
     def handle_jsonrpc(self, request: Dict[str, Any], *, human_approval: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         req_id = request.get("id")
@@ -44,7 +46,7 @@ class HektMcpAuditWrapper:
         if not tool_name or tool_name not in self.allowed_tools:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32050, "message": f"HEKT_MCP_TOOL_NOT_ALLOWED:{tool_name}"}}
         if tool_name in self.approval_required_tools:
-            av = verify_human_approval_token(human_approval, expected_action=tool_name, actual_params=arguments, trusted_approver_keys=self.trusted_approver_keys)
+            av = verify_human_approval_token(human_approval, expected_action=tool_name, actual_params=arguments, trusted_approver_keys=self.trusted_approver_keys, used_approval_ids=self._approval_store)
             if not av["verified"]:
                 return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32056, "message": f"HEKT_MCP_HUMAN_APPROVAL_REQUIRED:{tool_name}:{av['reason']}"}}
 
