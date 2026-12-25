@@ -8,7 +8,8 @@ on:
       publish_registries:
         description: "Publish to PyPI/npm if configured (true/false)"
         required: false
-        default: "false"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
           name: hekt-nova-python-dist
           path: dist/*
       - name: Publish to PyPI via Trusted Publishing (if enabled)
-        if: vars.ENABLE_PYPI_OIDC == 'true' || inputs.publish_registries == 'true'
+        if: vars.ENABLE_PYPI_OIDC == 'true' || inputs.publish_registries == true || inputs.publish_registries == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true
