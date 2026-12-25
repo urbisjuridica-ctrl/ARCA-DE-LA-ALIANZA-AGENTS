@@ -157,6 +157,7 @@ import { withHektNova } from "@arca-agents/hekt-nova";
 ```
 ### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.1.3`)
 
+- **One-Page Threat Model (docs/THREAT_MODEL.md):** Explicit trust boundaries, mitigated attacks (`v3.1.0`–`v3.1.3`), and out-of-scope assumptions.
 - **Enterprise Adoption & EU AI Act Art. 12 Guide (`docs/ENTERPRISE_ADOPTION_EU_AI_ACT.md` | [ES](docs/ENTERPRISE_ADOPTION_EU_AI_ACT_ES.md)):** Production deployment patterns (zero-code sidecar, MCP, multi-replica Redis, JWKS/TTL rotation, and AER-1 receipts).
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
 - **Criptografía `Ed25519` + Validación de Subgrupo:** Rechaza firmas maleadas (`S+L`) y puntos de torsión (`A == Identity`), con modo *fail-closed* por defecto en `AUD`/`ETH`/`ERR`.
