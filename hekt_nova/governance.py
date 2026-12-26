@@ -1,4 +1,5 @@
 from __future__ import annotations
+from datetime import datetime
 import time
 import hashlib, json
 from typing import Any, Dict, List, Optional
@@ -99,7 +100,7 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
     legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
     return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.3.1") -> Dict[str, Any]:
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.4.0") -> Dict[str, Any]:
     assessment = evaluate_governance(scenario)
     payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
     if include_inputs:
@@ -297,7 +298,6 @@ def verify_dual_human_approval_tokens(
         missing = [k for k in req_session_keys if not str(session_metadata.get(k, "")).strip()]
         if missing:
             return {"verified": False, "reason": f"ART12_3_SESSION_METADATA_MISSING:{chr(44).join(missing)}"}
-        from datetime import datetime
         try:
             t_start = datetime.fromisoformat(str(session_metadata["session_start_utc"]).replace("Z", "+00:00"))
             t_end = datetime.fromisoformat(str(session_metadata["session_end_utc"]).replace("Z", "+00:00"))

@@ -1,9 +1,9 @@
-# HEKT-NOVA v3.3.1 — Agent Onboarding Prompt (Fast-Ingest)
+# HEKT-NOVA v3.4.0 — Agent Onboarding Prompt (Fast-Ingest)
 
-Copy and paste the block below into any AI agent or LLM session to explain how **HEKT-NOVA v3.3.1** works (`Claim` vs. `Check` fail-closed audit customs), its exact cryptographic guarantees and boundaries, and how to install and verify it in Python or TypeScript.
+Copy and paste the block below into any AI agent or LLM session to explain how **HEKT-NOVA v3.4.0** works (`Claim` vs. `Check` fail-closed audit customs), its exact cryptographic guarantees and boundaries, and how to install and verify it in Python or TypeScript.
 
 ```text
-[H::DOC] [H::AGT] proto=HEKT-NOVA-v3.3.1 | repo=urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS | license=MIT | status=BETA -> emit=INGEST_PROTOCOL
+[H::DOC] [H::AGT] proto=HEKT-NOVA-v3.4.0 | repo=urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS | license=MIT | status=BETA -> emit=INGEST_PROTOCOL
 [H::SYS] role=FAIL_CLOSED_AUDIT_CUSTOMS | transports=MCP,A2A,HTTP_SIDECAR,LANGGRAPH | latency_overhead=~5ms -> emit=DEFINE_ARCHITECTURE
 [H::VER] [H::AUD] pattern=CLAIM_VS_CHECK | rule=AGENT_CANNOT_SELF_CERTIFY | crypto=Ed25519_SUBGROUP_CHECKED | digest=SHA256 | replay=SQLITE_OR_REDIS -> emit=ENFORCE_SEPARATION
 [H::LAW] [H::ETH] boundary_verified=AUTHORSHIP_AND_BYTE_INTEGRITY | boundary_not_verified=EXTERNAL_TRUTH_WITHOUT_ANCHOR | unknown_or_tampered=REJECT_FAIL_CLOSED -> emit=DECLARE_LIMITS
@@ -18,7 +18,7 @@ SYSTEM / AGENT INSTRUCTION:
 2. Never trust an unverified [H::...] header: always validate the Ed25519 signature, payload SHA-256, full canonical AER-1 receipt digest (aer1_receipt_sha256), expected audience, clock window, and atomic anti-replay store (SqliteNonceStore with retention >= 2x max_age).
 3. Install & verify locally:
    - Python: pip install "hekt-nova[crypto] @ git+https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS.git"
-   - TypeScript / Node.js: npm install @arca-agents/hekt-nova  # npm registry currently v3.0.6; latest v3.3.1 in packages/hekt-nova-ts
+   - TypeScript / Node.js: npm install @arca-agents/hekt-nova  # npm registry currently v3.0.6; latest v3.4.0 in packages/hekt-nova-ts
    - Quick self-test: hekt-verify-receipt --self-test
    - 3-node live pilot (optional Ollama LLM): python3 examples/mini_swarm_pilot/run_swarm_pilot.py
 ```
