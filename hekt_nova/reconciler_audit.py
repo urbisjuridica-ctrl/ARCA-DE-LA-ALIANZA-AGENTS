@@ -1,3 +1,32 @@
+
+def _verify_ledger_lines(lines: list[str]) -> tuple[bool, dict]:
+    expected_prev = "0" * 64
+    for idx, raw_ln in enumerate(lines, start=1):
+        try:
+            row = json.loads(raw_ln)
+        except Exception as exc:
+            return False, {"valid": False, "corrupt_line": idx, "reason": f"INVALID_JSON:{exc}"}
+        if not isinstance(row, dict):
+            return False, {"valid": False, "corrupt_line": idx, "reason": "NON_OBJECT_ROW"}
+        if "prev_hash" in row and row["prev_hash"] != expected_prev:
+            return False, {"valid": False, "corrupt_line": idx, "reason": "PREV_HASH_MISMATCH", "expected_prev": expected_prev, "actual_prev": row["prev_hash"]}
+        stored_hash = row.get("record_hash") or row.get("row_hash")
+        if stored_hash is not None and "prev_hash" in row:
+            base = {k: v for k, v in row.items() if k not in ("row_hash", "record_hash")}
+            calc = _canonical_sha256(base)
+            if stored_hash != calc:
+                return False, {"valid": False, "corrupt_line": idx, "reason": "RECORD_HASH_MISMATCH", "expected_hash": calc, "actual_hash": stored_hash}
+            expected_prev = stored_hash
+    return True, {"valid": True, "rows": len(lines), "head_hash": expected_prev}
+
+def verify_ledger_chain(ledger_path = None) -> tuple[bool, dict]:
+    from pathlib import Path
+    p = Path(ledger_path or LEDGER_FILE)
+    if not p.exists():
+        return True, {"valid": True, "rows": 0, "head_hash": "0" * 64}
+    lines = [ln.strip() for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return _verify_ledger_lines(lines)
+
 import fcntl
 import threading
 _LEDGER_LOCK = threading.Lock()
@@ -11,11 +40,11 @@ def _locked_append_line(path_obj, line_str: str) -> dict:
                 fh.seek(0)
                 existing = [ln.strip() for ln in fh.read().splitlines() if ln.strip()]
                 obj = json.loads(line_str)
+                ok_chain, chain_info = _verify_ledger_lines(existing)
+                if not ok_chain:
+                    raise ValueError(f"LEDGER_CHAIN_TAMPERED:{chain_info}")
                 if "prev_hash" in obj:
-                    last_h = "0" * 64
-                    if existing:
-                        lo = json.loads(existing[-1])
-                        last_h = lo.get("record_hash") or lo.get("row_hash") or last_h
+                    last_h = chain_info["head_hash"]
                     if obj["prev_hash"] != last_h:
                         obj["prev_hash"] = last_h
                         base = {k: v for k, v in obj.items() if k not in ("row_hash", "record_hash")}

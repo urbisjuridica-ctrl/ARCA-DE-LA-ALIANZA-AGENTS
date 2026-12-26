@@ -820,3 +820,63 @@ def test_v331_adapters_enforce_authoritative_revocation_provider_and_revision_dr
         assert False, "Expected revocation block from authoritative provider"
     except PermissionError as exc:
         assert "HEKT_GRANT_REVOKED_AT_DISPATCH" in str(exc)
+
+def test_v331_key_rotation_revocation_skew_grace_expiry_and_history_freshness(tmp_path):
+    import json
+    from datetime import datetime, timezone
+    from hekt_nova.crypto_signer import generate_keypair, sign_header_payload
+    from hekt_nova.hekt_external_verifier import verify_message
+    from hekt_nova.key_history import KeyHistoryStore, verify_message_with_key_history
+
+    priv, pub = generate_keypair()
+    rev_ts = 1_700_001_000
+    grace_ts = 1_700_000_500
+    bundle = {
+        "keys": {
+            "k-rev": {"pub_hex": pub, "status": "revoked", "revoked_at": datetime.fromtimestamp(rev_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+            "k-rot": {"pub_hex": pub, "status": "rotating", "grace_until": datetime.fromtimestamp(grace_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+        }
+    }
+    bpath = tmp_path / "tb.json"
+    bpath.write_text(json.dumps(bundle), encoding="utf-8")
+
+    # 2a: Backdating ts 120s before revoked_at inside clock skew must NOT revive key at live check time
+    uh1 = f"[H::AUD] kid=k-rev | ts={rev_ts - 120} | nonce=n2a -> emit=ATTEST_ARTIFACT"
+    m1 = f"[H::AUD] kid=k-rev | ts={rev_ts - 120} | nonce=n2a | sig={sign_header_payload(uh1, priv)} -> emit=ATTEST_ARTIFACT"
+    r1 = verify_message(m1, bundle_path=str(bpath), now_ts=rev_ts + 60, seen_nonces=set())
+    assert r1.status == "REJECTED" and r1.reason == "KEY_REVOKED_AT_SIGNING_TIME"
+
+    # 2c: Rotating key past grace_until auto-revokes (fail-closed)
+    uh2 = f"[H::AUD] kid=k-rot | ts={grace_ts + 100} | nonce=n2c -> emit=ATTEST_ARTIFACT"
+    m2 = f"[H::AUD] kid=k-rot | ts={grace_ts + 100} | nonce=n2c | sig={sign_header_payload(uh2, priv)} -> emit=ATTEST_ARTIFACT"
+    r2 = verify_message(m2, bundle_path=str(bpath), now_ts=grace_ts + 100, seen_nonces=set())
+    assert r2.status == "REJECTED" and r2.reason == "KEY_REVOKED_AT_SIGNING_TIME"
+
+    # 2d: KeyHistoryStore rejects stale messages by default (live freshness) unless historical_mode=True
+    kh = KeyHistoryStore()
+    kh.register_key("k-hist", pub, valid_from_ts=1_600_000_000)
+    uh3 = "[H::AGT] kid=k-hist | ts=1600000010 | nonce=n2d -> emit=REGISTER_PRESENCE"
+    m3 = f"[H::AGT] kid=k-hist | ts=1600000010 | nonce=n2d | sig={sign_header_payload(uh3, priv)} -> emit=REGISTER_PRESENCE"
+    live_res = verify_message_with_key_history(m3, kh, now_ts=1_700_000_000, seen_nonces=set())
+    assert live_res["status"] == "REJECTED" and live_res["reason"] == "EXPIRED_OR_FUTURE_TIMESTAMP"
+    hist_res = verify_message_with_key_history(m3, kh, historical_mode=True, seen_nonces=set())
+    assert hist_res["status"] == "VALID"
+
+def test_v331_ledger_chain_verification_detects_deletion_and_prev_hash_tampering(tmp_path):
+    import pytest
+    from hekt_nova.reconciler_audit import record_unchecked_claim, verify_ledger_chain
+
+    lp = str(tmp_path / "ledger.jsonl")
+    for i in range(4):
+        record_unchecked_claim(claim_header=f"[H::AUD] claim_id=c{i} -> emit=VERIFY_TRACE", claim_id=f"c{i}", ledger_path=lp)
+    ok, info = verify_ledger_chain(lp)
+    assert ok is True and info["rows"] == 4
+
+    # Delete middle line (line 2) -> must detect broken hash chain and refuse silent repair on next append
+    lines = open(lp, encoding="utf-8").read().splitlines()
+    del lines[1]
+    open(lp, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    ok_after, info_after = verify_ledger_chain(lp)
+    assert ok_after is False and info_after["corrupt_line"] == 2
+    with pytest.raises(ValueError, match="LEDGER_CHAIN_TAMPERED"):
+        record_unchecked_claim(claim_header="[H::AUD] claim_id=c4 -> emit=VERIFY_TRACE", claim_id="c4", ledger_path=lp)

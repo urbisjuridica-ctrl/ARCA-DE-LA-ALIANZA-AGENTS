@@ -225,7 +225,8 @@ def verify_message(message: str, canonical_bytes: Optional[bytes] = None, authen
                 res = VerificationResult(status="REJECTED", reason="SIGNATURE_REQUIRED_FOR_DOMAIN", domains=parsed.domains, action=parsed.action)
             elif "sig" in parsed.fields or "kid" in parsed.fields or trusted_keys is not None:
                 kid, sig = parsed.fields.get("kid"), parsed.fields.get("sig")
-                _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0")), bundle_path=bundle_path) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
+                _chk_clock = int(time.time()) if now_ts is None else int(now_ts)
+                _tb_chk = evaluate_trust_bundle_key(kid, int(parsed.fields.get("ts", "0")), bundle_path=bundle_path, now_ts=_chk_clock) if kid and str(parsed.fields.get("ts", "0")).isdigit() else None
                 if trusted_keys is None and _tb_chk and _tb_chk.get("pub_hex"):
                     trusted_keys = {kid: _tb_chk["pub_hex"]}
                 _revoked_now = bool(_tb_chk and _tb_chk.get("key_standing_at_check") == "revoked")
@@ -301,8 +302,9 @@ def sha256_canonical_text_file(file_path: str | Path) -> str:
     return hashlib.sha256(canonicalize_text_bytes(Path(file_path).read_text(encoding="utf-8"))).hexdigest()
 
 
-def evaluate_trust_bundle_key(kid: str, msg_ts: int, bundle_path: str = "trust_bundle.json") -> dict:
+def evaluate_trust_bundle_key(kid: str, msg_ts: int, bundle_path: str = "trust_bundle.json", now_ts: Optional[int] = None, historical_mode: bool = False) -> dict:
     p = Path(bundle_path)
+    check_ts = int(msg_ts) if now_ts is None else int(now_ts)
     if not p.exists():
         return {"kid": kid, "key_standing_at_check": "active", "trust_bundle_sha256": None, "verified_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     raw = p.read_bytes()
@@ -315,12 +317,15 @@ def evaluate_trust_bundle_key(kid: str, msg_ts: int, bundle_path: str = "trust_b
     rev_at = kinfo.get("revoked_at")
     if rev_at:
         rev_epoch = int(datetime.fromisoformat(rev_at.replace("Z", "+00:00")).timestamp())
-        if msg_ts >= rev_epoch:
+        effective_ts = msg_ts if historical_mode else max(msg_ts, check_ts)
+        if effective_ts >= rev_epoch:
             return {"kid": kid, "key_standing_at_check": "revoked", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
         return {"kid": kid, "key_standing_at_check": "active", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
     grace_until = kinfo.get("grace_until")
     if grace_until:
         grace_epoch = int(datetime.fromisoformat(grace_until.replace("Z", "+00:00")).timestamp())
-        if msg_ts <= grace_epoch:
+        effective_ts = msg_ts if historical_mode else max(msg_ts, check_ts)
+        if effective_ts <= grace_epoch:
             return {"kid": kid, "key_standing_at_check": "grace", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
+        return {"kid": kid, "key_standing_at_check": "revoked", "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}
     return {"kid": kid, "key_standing_at_check": kinfo.get("status", "active"), "trust_bundle_sha256": b_sha, "verified_at_utc": now_iso, "pub_hex": kinfo.get("pub_hex")}

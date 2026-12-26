@@ -135,6 +135,8 @@ def verify_message_with_key_history(
     seen_nonces: Optional[set] = None,
     nonce_store: Any = None,
     max_clock_skew: Optional[int] = None,
+    now_ts: Optional[int] = None,
+    historical_mode: bool = False,
 ) -> Dict[str, Any]:
     """
     Verifica un mensaje HEKT-NOVA evaluando la clave exactamente en su `ts` de firma:
@@ -179,7 +181,8 @@ def verify_message_with_key_history(
         canonical_bytes=canonical_bytes,
         seen_nonces=seen_nonces,
         nonce_store=nonce_store,
-        now_ts=signing_ts if max_clock_skew is None else None,
+        bundle_path="__key_history_isolated__.json",
+        now_ts=signing_ts if historical_mode else now_ts,
         max_clock_skew=max_clock_skew if max_clock_skew is not None else 300,
     )
     return {
