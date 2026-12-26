@@ -99,7 +99,7 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
     legacy = "allow" if not blockers else ("escalate" if blockers == ["ACCOUNTABILITY_UNRESOLVED"] else "block")
     return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "permitted_in_model" if not blockers else "blocked", "legacy_decision": legacy, "scope_status": "present" if scope_ok else "missing", "capacity": capacity, "accountability": accountability, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.3.0") -> Dict[str, Any]:
+def evaluate_governance_with_receipt(scenario: Dict[str, Any], include_inputs: bool = True, tool_version: str = "3.3.1") -> Dict[str, Any]:
     assessment = evaluate_governance(scenario)
     payload: Dict[str, Any] = {"assessment": assessment, "policy_revision": assessment["policy_revision"], "policy_digest": assessment["policy_digest"]}
     if include_inputs:
@@ -157,8 +157,25 @@ def verify_dispatch_boundary(
     }
 
 
-def compute_action_params_sha256(action: str, params: Any) -> str:
-    canonical = json.dumps({"action": action, "params": params}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+def _check_json_depth(obj: Any, max_depth: int = 32) -> None:
+    stack = [(obj, 1)]
+    while stack:
+        cur, d = stack.pop()
+        if d > max_depth:
+            raise ValueError("HUMAN_APPROVAL_PARAMS_TOO_DEEP")
+        if isinstance(cur, dict):
+            for v in cur.values():
+                stack.append((v, d + 1))
+        elif isinstance(cur, (list, tuple)):
+            for v in cur:
+                stack.append((v, d + 1))
+
+def compute_action_params_sha256(action: str, params: Any, max_depth: int = 32) -> str:
+    _check_json_depth(params, max_depth=max_depth)
+    try:
+        canonical = json.dumps({"action": action, "params": params}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    except RecursionError as exc:
+        raise ValueError("HUMAN_APPROVAL_PARAMS_TOO_DEEP") from exc
     return f"sha256:{hashlib.sha256(canonical).hexdigest()}"
 
 
@@ -238,7 +255,11 @@ def verify_human_approval_token(
         return {"verified": False, "reason": "HUMAN_APPROVAL_TASK_MISMATCH"}
     if act != expected_action:
         return {"verified": False, "reason": "HUMAN_APPROVAL_ACTION_MISMATCH"}
-    if p_sha != compute_action_params_sha256(expected_action, actual_params):
+    try:
+        actual_p_sha = compute_action_params_sha256(expected_action, actual_params)
+    except ValueError:
+        return {"verified": False, "reason": "HUMAN_APPROVAL_PARAMS_TOO_DEEP"}
+    if p_sha != actual_p_sha:
         return {"verified": False, "reason": "HUMAN_APPROVAL_PARAMS_MISMATCH"}
     if require_replay_protection and used_approval_ids is None:
         return {"verified": False, "reason": "MISSING_APPROVAL_REPLAY_STORE"}

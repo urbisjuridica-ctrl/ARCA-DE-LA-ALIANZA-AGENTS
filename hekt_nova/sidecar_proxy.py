@@ -74,6 +74,9 @@ def create_sidecar_server(
             try:
                 chain_hdr = self.headers.get("X-HEKT-Chain", "").strip()
                 if chain_hdr:
+                    if len(chain_hdr.encode("utf-8")) > 65536:
+                        self._send_json(403, {"jsonrpc": "2.0", "id": None, "error": {"code": -32050, "message": "HEKT_BAD_REQUEST:DELEGATION_CHAIN_HEADER_TOO_LARGE", "data": {"reason": "DELEGATION_CHAIN_HEADER_TOO_LARGE"}}})
+                        return
                     try:
                         chain_items = json.loads(chain_hdr)
                         with store_lock:

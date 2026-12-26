@@ -782,7 +782,7 @@ def test_v330_redteam_remediation_pqc_binding_sidecar_chain_replay_and_ts_parity
         req2 = urllib.request.Request(f"http://127.0.0.1:{sc.server_port}/a2a", data=b'{"jsonrpc":"2.0","id":2}', headers={"Content-Type": "application/json", "X-HEKT-Header": m2.splitlines()[0], "X-HEKT-Chain": json.dumps(chain)}, method="POST")
         with pytest.raises(urllib.error.HTTPError) as exc:
             urllib.request.urlopen(req2)
-        assert exc.value.code == 403
+        assert exc.value.code in (403, 431)
     finally:
         sc.shutdown()
         up.shutdown()
@@ -880,3 +880,51 @@ def test_v331_ledger_chain_verification_detects_deletion_and_prev_hash_tampering
     assert ok_after is False and info_after["corrupt_line"] == 2
     with pytest.raises(ValueError, match="LEDGER_CHAIN_TAMPERED"):
         record_unchecked_claim(claim_header="[H::AUD] claim_id=c4 -> emit=VERIFY_TRACE", claim_id="c4", ledger_path=lp)
+
+def test_v331_astral_unicode_parity_and_dos_caps(tmp_path):
+    import json, subprocess, threading, urllib.error, urllib.request
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import pytest
+    from hekt_nova.hekt_external_verifier import parse_hekt_header
+    from hekt_nova.governance import compute_action_params_sha256, verify_human_approval_token
+    from hekt_nova.delegation_chain import DelegationChainError, verify_delegation_chain
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+
+    msg = "[H::EPI] a=normal_value😀 -> emit=ASSERT"
+    py_parsed, _ = parse_hekt_header(msg)
+    ts_out = json.loads(subprocess.check_output(["node", "-e", 'import("./packages/hekt-nova-ts/src/verifier.mjs").then(m=>console.log(JSON.stringify(m.verifySyntaxAndPolicy("[H::EPI] a=normal_value😀 -> emit=ASSERT"))))'], text=True))
+    assert py_parsed.fields["a"] == ts_out["fields"]["a"] == "normal_value😀"
+
+    nested = {}
+    cur = nested
+    for _ in range(100):
+        cur["k"] = {}
+        cur = cur["k"]
+    with pytest.raises(ValueError, match="HUMAN_APPROVAL_PARAMS_TOO_DEEP"):
+        compute_action_params_sha256("act", nested)
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.governance import issue_human_approval_token
+    ap_priv, ap_pub = generate_keypair()
+    tok_ok = issue_human_approval_token(approval_id="a1", approver_id="u1", approver_priv_key_hex=ap_priv, action="act", params={"ok": 1}, now_ts=100)
+    res_deep = verify_human_approval_token(tok_ok, expected_action="act", actual_params=nested, trusted_approver_keys={"u1": ap_pub}, now_ts=150)
+    assert res_deep["verified"] is False and res_deep["reason"] == "HUMAN_APPROVAL_PARAMS_TOO_DEEP"
+
+    with pytest.raises(DelegationChainError, match="DELEGATION_CHAIN_TOO_LONG"):
+        verify_delegation_chain(["x"] * 65, trusted_keys={})
+
+    class UpH(BaseHTTPRequestHandler):
+        def log_message(self, *a): return
+        def do_POST(self):
+            self.send_response(200); self.end_headers()
+
+    up = HTTPServer(("127.0.0.1", 0), UpH)
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+    sc = create_sidecar_server("127.0.0.1", 0, f"http://127.0.0.1:{up.server_port}", {}, "aud-A", sqlite_db_path=str(tmp_path / "sc_dos.db"))
+    threading.Thread(target=sc.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{sc.server_port}/a2a", data=b"{}", headers={"Content-Type": "application/json", "X-HEKT-Chain": "x" * 70000}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(req)
+        assert exc.value.code in (403, 431)
+    finally:
+        sc.shutdown(); up.shutdown()

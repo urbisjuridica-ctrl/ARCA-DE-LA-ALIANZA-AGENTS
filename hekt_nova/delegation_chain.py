@@ -53,6 +53,8 @@ def extend_delegation_hop(
     """Añade un nuevo eslabón firmado vinculado criptográficamente al hash del salto padre."""
     if not chain:
         raise DelegationChainError("EMPTY_DELEGATION_CHAIN", hop_index=0)
+    if len(chain) >= MAX_DELEGATION_HOPS:
+        raise DelegationChainError("DELEGATION_CHAIN_TOO_LONG", hop_index=0)
     parent_msg = chain[-1]
     parent_line = parent_msg.replace("\r\n", "\n").split("\n", 1)[0]
     parsed_parent, err = parse_hekt_header(parent_line)
@@ -81,6 +83,8 @@ def extend_delegation_hop(
         raise DelegationChainError(res["reason"], hop_index=len(chain))
     return [*chain, res["message"]]
 
+MAX_DELEGATION_HOPS = 64
+
 def verify_delegation_chain(
     chain: Sequence[str],
     trusted_keys: Dict[str, str],
@@ -88,10 +92,13 @@ def verify_delegation_chain(
     nonce_store: Optional[object] = None,
     seen_nonces: Optional[Set[str]] = None,
     max_clock_skew: int = 300,
+    max_hops: int = MAX_DELEGATION_HOPS,
 ) -> Dict[str, Any]:
     """Verifica fail-closed todos los saltos de una cadena multi-agente, su enlace SHA-256 y no-escalada de scope."""
     if not chain:
         raise DelegationChainError("EMPTY_DELEGATION_CHAIN", hop_index=0)
+    if len(chain) > max_hops:
+        raise DelegationChainError("DELEGATION_CHAIN_TOO_LONG", hop_index=0)
 
     nonces = seen_nonces if seen_nonces is not None else set()
     prev_digest = ZERO_PARENT_HASH
