@@ -297,6 +297,16 @@ def verify_dual_human_approval_tokens(
         missing = [k for k in req_session_keys if not str(session_metadata.get(k, "")).strip()]
         if missing:
             return {"verified": False, "reason": f"ART12_3_SESSION_METADATA_MISSING:{chr(44).join(missing)}"}
+        from datetime import datetime
+        try:
+            t_start = datetime.fromisoformat(str(session_metadata["session_start_utc"]).replace("Z", "+00:00"))
+            t_end = datetime.fromisoformat(str(session_metadata["session_end_utc"]).replace("Z", "+00:00"))
+        except Exception:
+            return {"verified": False, "reason": "ART12_3_INVALID_SESSION_WINDOW"}
+        if t_end < t_start:
+            return {"verified": False, "reason": "ART12_3_INVALID_SESSION_WINDOW"}
+        if not isinstance(actual_params, dict) or any(actual_params.get(k) != session_metadata[k] for k in req_session_keys):
+            return {"verified": False, "reason": "ART12_3_SESSION_NOT_BOUND_IN_PARAMS"}
     if not isinstance(tokens, (list, tuple)) or len(tokens) < 2:
         return {"verified": False, "reason": "DUAL_APPROVAL_INSUFFICIENT_SIGNERS"}
 

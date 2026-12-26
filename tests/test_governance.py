@@ -959,18 +959,25 @@ def test_phase2_ledger_checkpoint_anti_truncation_and_art14_5_dual_approval(tmp_
     a1_priv, a1_pub = generate_keypair()
     a2_priv, a2_pub = generate_keypair()
     st = SqliteNonceStore(str(tmp_path / "dual.db"), retention_seconds=3600)
-    t1 = issue_human_approval_token(approval_id="apr-1", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
-    t1_dup = issue_human_approval_token(approval_id="apr-1b", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
-    t2 = issue_human_approval_token(approval_id="apr-2", approver_id="reviewer-2", approver_priv_key_hex=a2_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
-    keys = {"reviewer-1": a1_pub, "reviewer-2": a2_pub}
     sess = {"session_start_utc": "2026-12-26T19:00:00Z", "session_end_utc": "2026-12-26T19:01:00Z", "reference_db_id": "ref-db-01"}
+    bound_params = {"subject_hash": "abc", **sess}
+    t1 = issue_human_approval_token(approval_id="apr-1", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params=bound_params, now_ts=1000)
+    t1_dup = issue_human_approval_token(approval_id="apr-1b", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params=bound_params, now_ts=1000)
+    t2 = issue_human_approval_token(approval_id="apr-2", approver_id="reviewer-2", approver_priv_key_hex=a2_priv, action="biometric_confirm", params=bound_params, now_ts=1000)
+    keys = {"reviewer-1": a1_pub, "reviewer-2": a2_pub}
 
-    same_person = verify_dual_human_approval_tokens([t1, t1_dup], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
+    same_person = verify_dual_human_approval_tokens([t1, t1_dup], expected_action="biometric_confirm", actual_params=bound_params, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
     assert same_person["verified"] is False and same_person["reason"] == "DUAL_APPROVAL_DUPLICATE_APPROVER"
 
-    missing_sess = verify_dual_human_approval_tokens([t1, t2], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata={"session_start_utc": "2026-12-26T19:00:00Z"})
+    missing_sess = verify_dual_human_approval_tokens([t1, t2], expected_action="biometric_confirm", actual_params=bound_params, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata={"session_start_utc": "2026-12-26T19:00:00Z"})
     assert missing_sess["verified"] is False and "ART12_3_SESSION_METADATA_MISSING" in missing_sess["reason"]
 
-    t1_fresh = issue_human_approval_token(approval_id="apr-1c", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
-    dual_ok = verify_dual_human_approval_tokens([t1_fresh, t2], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
+    inverted_sess = verify_dual_human_approval_tokens([t1, t2], expected_action="biometric_confirm", actual_params=bound_params, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata={"session_start_utc": "2026-12-26T19:05:00Z", "session_end_utc": "2026-12-26T19:01:00Z", "reference_db_id": "ref-db-01"})
+    assert inverted_sess["verified"] is False and inverted_sess["reason"] == "ART12_3_INVALID_SESSION_WINDOW"
+
+    unbound_sess = verify_dual_human_approval_tokens([t1, t2], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
+    assert unbound_sess["verified"] is False and unbound_sess["reason"] == "ART12_3_SESSION_NOT_BOUND_IN_PARAMS"
+
+    t1_fresh = issue_human_approval_token(approval_id="apr-1c", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params=bound_params, now_ts=1000)
+    dual_ok = verify_dual_human_approval_tokens([t1_fresh, t2], expected_action="biometric_confirm", actual_params=bound_params, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
     assert dual_ok["verified"] is True and dual_ok["approver_ids"] == ["reviewer-1", "reviewer-2"]
