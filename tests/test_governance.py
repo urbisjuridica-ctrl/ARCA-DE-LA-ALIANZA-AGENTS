@@ -928,3 +928,49 @@ def test_v331_astral_unicode_parity_and_dos_caps(tmp_path):
         assert exc.value.code in (403, 431)
     finally:
         sc.shutdown(); up.shutdown()
+
+def test_phase2_ledger_checkpoint_anti_truncation_and_art14_5_dual_approval(tmp_path):
+    from hekt_nova.crypto_signer import generate_keypair
+    from hekt_nova.reconciler_audit import create_ledger_checkpoint, record_unchecked_claim, verify_ledger_against_checkpoint
+    from hekt_nova.governance import issue_human_approval_token, verify_dual_human_approval_tokens
+    from hekt_nova.nonce_store import SqliteNonceStore
+
+    cp_priv, cp_pub = generate_keypair()
+    lp = str(tmp_path / "witness.jsonl")
+    cp_file = str(tmp_path / "checkpoint.json")
+    for i in range(3):
+        record_unchecked_claim(claim_header=f"[H::AUD] claim_id=cp-{i} -> emit=VERIFY_TRACE", claim_id=f"cp-{i}", ledger_path=lp)
+    cp = create_ledger_checkpoint(lp, signer_priv_key_hex=cp_priv, signer_kid="cp-k1", checkpoint_path=cp_file)
+    ok0, _ = verify_ledger_against_checkpoint(lp, checkpoint=cp, trusted_keys={"cp-k1": cp_pub})
+    assert ok0 is True
+
+    # Appending new valid entries preserves checkpoint continuity
+    record_unchecked_claim(claim_header="[H::AUD] claim_id=cp-3 -> emit=VERIFY_TRACE", claim_id="cp-3", ledger_path=lp)
+    ok1, info1 = verify_ledger_against_checkpoint(lp, checkpoint=cp, trusted_keys={"cp-k1": cp_pub})
+    assert ok1 is True and info1["rows"] == 4
+
+    # Tail truncation below checkpoint rows is caught immediately
+    lines = open(lp, encoding="utf-8").read().splitlines()
+    open(lp, "w", encoding="utf-8").write("\n".join(lines[:2]) + "\n")
+    ok_trunc, info_trunc = verify_ledger_against_checkpoint(lp, checkpoint=cp, trusted_keys={"cp-k1": cp_pub})
+    assert ok_trunc is False and info_trunc["reason"] == "LEDGER_TRUNCATED_BELOW_CHECKPOINT"
+
+    # EU AI Act Art. 14(5) + Art. 12(3) dual independent human verification
+    a1_priv, a1_pub = generate_keypair()
+    a2_priv, a2_pub = generate_keypair()
+    st = SqliteNonceStore(str(tmp_path / "dual.db"), retention_seconds=3600)
+    t1 = issue_human_approval_token(approval_id="apr-1", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
+    t1_dup = issue_human_approval_token(approval_id="apr-1b", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
+    t2 = issue_human_approval_token(approval_id="apr-2", approver_id="reviewer-2", approver_priv_key_hex=a2_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
+    keys = {"reviewer-1": a1_pub, "reviewer-2": a2_pub}
+    sess = {"session_start_utc": "2026-12-26T19:00:00Z", "session_end_utc": "2026-12-26T19:01:00Z", "reference_db_id": "ref-db-01"}
+
+    same_person = verify_dual_human_approval_tokens([t1, t1_dup], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
+    assert same_person["verified"] is False and same_person["reason"] == "DUAL_APPROVAL_DUPLICATE_APPROVER"
+
+    missing_sess = verify_dual_human_approval_tokens([t1, t2], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata={"session_start_utc": "2026-12-26T19:00:00Z"})
+    assert missing_sess["verified"] is False and "ART12_3_SESSION_METADATA_MISSING" in missing_sess["reason"]
+
+    t1_fresh = issue_human_approval_token(approval_id="apr-1c", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params={"subject_hash": "abc"}, now_ts=1000)
+    dual_ok = verify_dual_human_approval_tokens([t1_fresh, t2], expected_action="biometric_confirm", actual_params={"subject_hash": "abc"}, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
+    assert dual_ok["verified"] is True and dual_ok["approver_ids"] == ["reviewer-1", "reviewer-2"]

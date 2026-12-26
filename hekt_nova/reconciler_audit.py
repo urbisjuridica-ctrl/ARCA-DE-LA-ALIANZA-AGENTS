@@ -266,3 +266,65 @@ def record_unchecked_claim(
     entry["row_hash"] = entry["record_hash"]
     entry = _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
     return entry
+
+
+def _ledger_row_hashes(lines: list[str]) -> tuple[bool, dict, list[str]]:
+    expected_prev = "0" * 64
+    hashes: list[str] = []
+    for idx, raw_ln in enumerate(lines, start=1):
+        try:
+            row = json.loads(raw_ln)
+        except Exception as exc:
+            return False, {"valid": False, "corrupt_line": idx, "reason": f"INVALID_JSON:{exc}"}, hashes
+        if not isinstance(row, dict):
+            return False, {"valid": False, "corrupt_line": idx, "reason": "NON_OBJECT_ROW"}, hashes
+        if "prev_hash" in row and row["prev_hash"] != expected_prev:
+            return False, {"valid": False, "corrupt_line": idx, "reason": "PREV_HASH_MISMATCH", "expected_prev": expected_prev, "actual_prev": row["prev_hash"]}, hashes
+        stored_hash = row.get("record_hash") or row.get("row_hash")
+        if stored_hash is not None and "prev_hash" in row:
+            base = {k: v for k, v in row.items() if k not in ("row_hash", "record_hash")}
+            calc = _canonical_sha256(base)
+            if stored_hash != calc:
+                return False, {"valid": False, "corrupt_line": idx, "reason": "RECORD_HASH_MISMATCH", "expected_hash": calc, "actual_hash": stored_hash}, hashes
+            expected_prev = stored_hash
+            hashes.append(stored_hash)
+    return True, {"valid": True, "rows": len(lines), "head_hash": expected_prev}, hashes
+
+def create_ledger_checkpoint(ledger_path = None, *, signer_priv_key_hex: str, signer_kid: str = "ledger-cp-k1", checkpoint_path = None) -> dict:
+    from pathlib import Path
+    from hekt_nova.crypto_signer import sign_header_payload
+    ok, info = verify_ledger_chain(ledger_path)
+    if not ok:
+        raise ValueError(f"LEDGER_CHAIN_TAMPERED:{info}")
+    ts_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    payload = f"[H::AUD] checkpoint_rows={info['rows']} | head_hash={info['head_hash']} | kid={signer_kid} | ts_utc={ts_utc} -> emit=COMMIT_WITNESS"
+    sig = sign_header_payload(payload, signer_priv_key_hex)
+    cp = {"rows": info["rows"], "head_hash": info["head_hash"], "kid": signer_kid, "ts_utc": ts_utc, "signed_payload": payload, "signature": sig}
+    if checkpoint_path is not None:
+        Path(checkpoint_path).write_text(json.dumps(cp, sort_keys=True, indent=2) + chr(10), encoding="utf-8")
+    return cp
+
+def verify_ledger_against_checkpoint(ledger_path = None, *, checkpoint: dict, trusted_keys: dict) -> tuple[bool, dict]:
+    from pathlib import Path
+    from hekt_nova.crypto_signer import verify_header_signature
+    kid = str(checkpoint.get("kid", ""))
+    pub = trusted_keys.get(kid)
+    if not pub:
+        return False, {"valid": False, "reason": "UNKNOWN_CHECKPOINT_KEY_ID", "kid": kid}
+    if not verify_header_signature(str(checkpoint.get("signed_payload", "")), str(checkpoint.get("signature", "")), pub):
+        return False, {"valid": False, "reason": "INVALID_CHECKPOINT_SIGNATURE", "kid": kid}
+    p = Path(ledger_path or LEDGER_FILE)
+    lines = [ln.strip() for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()] if p.exists() else []
+    ok, info, hashes = _ledger_row_hashes(lines)
+    if not ok:
+        return False, info
+    cp_rows = int(checkpoint.get("rows", -1))
+    cp_hash = str(checkpoint.get("head_hash", ""))
+    if info["rows"] < cp_rows:
+        return False, {"valid": False, "reason": "LEDGER_TRUNCATED_BELOW_CHECKPOINT", "checkpoint_rows": cp_rows, "actual_rows": info["rows"]}
+    if cp_rows == 0:
+        if cp_hash != "0" * 64:
+            return False, {"valid": False, "reason": "CHECKPOINT_GENESIS_HASH_MISMATCH"}
+    elif len(hashes) >= cp_rows and hashes[cp_rows - 1] != cp_hash:
+        return False, {"valid": False, "reason": "LEDGER_CHECKPOINT_HISTORY_DIVERGENCE", "checkpoint_rows": cp_rows, "expected_hash": cp_hash, "actual_hash": hashes[cp_rows - 1]}
+    return True, {"valid": True, "rows": info["rows"], "head_hash": info["head_hash"], "checkpoint_rows": cp_rows, "checkpoint_verified": True}

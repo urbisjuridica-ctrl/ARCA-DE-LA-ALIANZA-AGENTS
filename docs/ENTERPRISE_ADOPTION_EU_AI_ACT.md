@@ -38,3 +38,22 @@ Use `DynamicTrustBundle("https://idp.internal", ttl_seconds=60)`, `RedisNonceSto
 2. Point `DynamicTrustBundle` to an internal HTTPS `trust_bundle.json` or JWKS endpoint with a `60–300s` TTL.
 3. Replicate `witness_ledger.jsonl` to immutable storage (WORM / Object Lock) for external audits.
 4. Call `verify_dispatch_boundary` immediately before executing queued, human-approved actions.
+
+
+---
+
+## Regulatory Timeline & Technical Scope Clarification (EU AI Act + Regulation (EU) 2026/1744)
+
+*(Technical-architectural mapping only; not formal legal advice.)*
+
+1. **Updated Application Dates (Digital Omnibus on AI — Regulation (EU) 2026/1744):**
+   - **Article 50 (Transparency obligations):** Remains applicable from **August 2, 2026**.
+   - **Annex III standalone high-risk AI systems (including Art. 12 record-keeping):** Deferred from August 2, 2026 to **December 2, 2027**.
+   - **Annex I safety-component high-risk AI systems:** Deferred from August 2, 2027 to **August 2, 2028**.
+2. **Retention Regimes Separated by Legal Provision:**
+   - **Automatic Event Logs (Art. 19 for providers; Art. 26(6) for deployers):** Minimum **6 months** retention (or longer if required by sector/union law), backed by external WORM storage and periodic Ed25519 checkpoints (`create_ledger_checkpoint` / `verify_ledger_against_checkpoint`) to detect tail truncation.
+   - **Technical Documentation (Art. 18 & Annex IV):** **10 years** retention after the high-risk AI system is placed on the market or put into service (distinct from operational runtime event logs).
+3. **Remote Biometric Identification Dual-Human Verification (Art. 12(3) + Art. 14(5)):**
+   - Systems subject to Art. 12(3) and Art. 14(5) require independent verification by **at least two competent natural persons** plus session/reference-database metadata (`session_start_utc`, `session_end_utc`, `reference_db_id`), enforced in code via `verify_dual_human_approval_tokens`.
+4. **Deployer / Provider Organizational Scope Out-of-Box:**
+   - Quality management systems (Art. 17), serious incident reporting workflows (Art. 73), and external WORM object-lock infrastructure remain the responsibility of the deploying/providing organization.

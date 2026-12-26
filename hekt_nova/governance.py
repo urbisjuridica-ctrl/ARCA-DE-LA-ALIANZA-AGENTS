@@ -277,3 +277,63 @@ def verify_human_approval_token(
                 return {"verified": False, "reason": "HUMAN_APPROVAL_REPLAYED"}
             used_approval_ids.add(aid)
     return {"verified": True, "reason": "HUMAN_APPROVAL_VERIFIED", "approval_id": aid, "approver_id": approver_id, "params_sha256": p_sha}
+
+
+def verify_dual_human_approval_tokens(
+    tokens: Sequence[Dict[str, Any]],
+    *,
+    expected_action: str,
+    actual_params: Any,
+    trusted_approver_keys: Dict[str, str],
+    expected_agent_id: Optional[str] = None,
+    expected_task_id: Optional[str] = None,
+    used_approval_ids: Any = None,
+    now_ts: Optional[int] = None,
+    session_metadata: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """EU AI Act Art. 14(5) + Art. 12(3): requires >= 2 independent human approvals from distinct approver_ids & keys."""
+    if session_metadata is not None:
+        req_session_keys = ("session_start_utc", "session_end_utc", "reference_db_id")
+        missing = [k for k in req_session_keys if not str(session_metadata.get(k, "")).strip()]
+        if missing:
+            return {"verified": False, "reason": f"ART12_3_SESSION_METADATA_MISSING:{chr(44).join(missing)}"}
+    if not isinstance(tokens, (list, tuple)) or len(tokens) < 2:
+        return {"verified": False, "reason": "DUAL_APPROVAL_INSUFFICIENT_SIGNERS"}
+
+    verified_approvers: List[str] = []
+    verified_approval_ids: List[str] = []
+    seen_pubkeys: set[str] = set()
+    for idx, tok in enumerate(tokens[:2]):
+        if not isinstance(tok, dict):
+            return {"verified": False, "reason": f"DUAL_APPROVAL_INVALID_TOKEN_AT_{idx}"}
+        approver_id = str(tok.get("approver_id", "")).strip()
+        approval_id = str(tok.get("approval_id", "")).strip()
+        pub_hex = str(trusted_approver_keys.get(approver_id, "")).strip().lower()
+        if approver_id in verified_approvers or (pub_hex and pub_hex in seen_pubkeys):
+            return {"verified": False, "reason": "DUAL_APPROVAL_DUPLICATE_APPROVER"}
+        if approval_id in verified_approval_ids:
+            return {"verified": False, "reason": "DUAL_APPROVAL_DUPLICATE_TOKEN_ID"}
+        res = verify_human_approval_token(
+            tok,
+            expected_action=expected_action,
+            actual_params=actual_params,
+            trusted_approver_keys=trusted_approver_keys,
+            expected_agent_id=expected_agent_id,
+            expected_task_id=expected_task_id,
+            used_approval_ids=used_approval_ids,
+            now_ts=now_ts,
+        )
+        if not res.get("verified"):
+            return {"verified": False, "reason": f"DUAL_APPROVAL_SIGNER_{idx}_FAILED:{res.get("reason")}"}
+        verified_approvers.append(approver_id)
+        verified_approval_ids.append(approval_id)
+        if pub_hex:
+            seen_pubkeys.add(pub_hex)
+
+    return {
+        "verified": True,
+        "reason": "DUAL_HUMAN_APPROVAL_VERIFIED",
+        "approver_ids": verified_approvers,
+        "approval_ids": verified_approval_ids,
+        "session_metadata": dict(session_metadata) if session_metadata is not None else None,
+    }
