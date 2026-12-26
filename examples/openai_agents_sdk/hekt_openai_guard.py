@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
+# NOTE: Inject `revocation_provider` in production; fallback kwargs are demo placeholders only.
 from hekt_nova.governance import issue_human_approval_token, verify_dispatch_boundary, verify_human_approval_token
 
 def hekt_verified_tool(
@@ -16,6 +17,7 @@ def hekt_verified_tool(
     public_key_hex: str,
     require_human_approval: bool = False,
     trusted_approver_keys: Dict[str, str] | None = None,
+    revocation_provider: Callable[[], Dict[str, Any]] | None = None,
     receipt_log_path: str | Path = "openai_agent_aer1.jsonl",
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator compatible with OpenAI Agents SDK @function_tool (fail-closed Claim vs Check + AER-1)."""
@@ -46,14 +48,17 @@ def hekt_verified_tool(
                     }
                 ],
             }
+            rev = revocation_provider() if revocation_provider else {}
+            gid = str(rev.get("grant_id", "grant-default"))
+            kid_v = str(rev.get("kid", "kid-default"))
             dispatch = verify_dispatch_boundary(
                 scenario,
-                enqueued_grant_revision=1,
-                current_grant_revision=1,
-                grant_id="grant-default",
-                revoked_grant_ids=["grant-default"] if grant_status != "active" else [],
-                kid="kid-default",
-                revoked_kids=["kid-default"] if key_status != "active" else [],
+                enqueued_grant_revision=int(rev.get("enqueued_grant_revision", 1)),
+                current_grant_revision=int(rev.get("current_grant_revision", 1)),
+                grant_id=gid,
+                revoked_grant_ids=list(rev.get("revoked_grant_ids", [gid] if grant_status != "active" else [])),
+                kid=kid_v,
+                revoked_kids=list(rev.get("revoked_kids", [kid_v] if key_status != "active" else [])),
             )
             if dispatch.get("execution_authorization") != "permitted_in_model":
                 raise PermissionError(f"HEKT-NOVA blocked dispatch: code={dispatch.get('error_code')} blockers={dispatch.get('blockers')}")

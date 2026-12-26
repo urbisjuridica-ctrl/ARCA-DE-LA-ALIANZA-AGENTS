@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, Optional
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
+# NOTE: Inject `revocation_provider` in production; fallback state flags are demo placeholders only.
 from hekt_nova.governance import verify_dispatch_boundary, verify_human_approval_token
 
 def hekt_langgraph_node(
@@ -16,6 +17,7 @@ def hekt_langgraph_node(
     public_key_hex: str,
     require_human_approval: bool = False,
     trusted_approver_keys: Optional[Dict[str, str]] = None,
+    revocation_provider: Optional[Callable[[], Dict[str, Any]]] = None,
     receipt_log_path: str | Path = "langgraph_eu_ai_act_aer1.jsonl",
 ) -> Callable[[Callable[[Dict[str, Any]], Dict[str, Any]]], Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Wraps a LangGraph state-transition node with fail-closed dispatch checks and hash-chained AER-1 receipts."""
@@ -44,14 +46,17 @@ def hekt_langgraph_node(
                     }
                 ],
             }
+            rev = revocation_provider() if revocation_provider else {}
+            gid = str(rev.get("grant_id", f"lg-grant-{node_name}"))
+            kid_v = str(rev.get("kid", f"lg-kid-{node_name}"))
             dispatch = verify_dispatch_boundary(
                 scenario,
-                enqueued_grant_revision=1,
-                current_grant_revision=1,
-                grant_id=f"lg-grant-{node_name}",
-                revoked_grant_ids=[f"lg-grant-{node_name}"] if grant_revoked else [],
-                kid=f"lg-kid-{node_name}",
-                revoked_kids=[f"lg-kid-{node_name}"] if key_revoked else [],
+                enqueued_grant_revision=int(rev.get("enqueued_grant_revision", 1)),
+                current_grant_revision=int(rev.get("current_grant_revision", 1)),
+                grant_id=gid,
+                revoked_grant_ids=list(rev.get("revoked_grant_ids", [gid] if grant_revoked else [])),
+                kid=kid_v,
+                revoked_kids=list(rev.get("revoked_kids", [kid_v] if key_revoked else [])),
             )
             if dispatch.get("execution_authorization") != "permitted_in_model":
                 err_code = (dispatch.get("dispatch_check") or {}).get("error_code") or -32050

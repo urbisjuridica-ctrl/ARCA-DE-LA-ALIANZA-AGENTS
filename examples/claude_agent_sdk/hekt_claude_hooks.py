@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import hashlib, json
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Any, Callable, Dict, Optional, Set
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
+# NOTE: Inject `revocation_provider` in production; fallback input_data flags are demo placeholders only.
 from hekt_nova.governance import issue_human_approval_token, verify_dispatch_boundary, verify_human_approval_token
 
 class HektClaudeAgentHooks:
@@ -20,6 +21,7 @@ class HektClaudeAgentHooks:
         allowed_tools: Optional[Set[str]] = None,
         approval_required_tools: Optional[Set[str]] = None,
         trusted_approver_keys: Optional[Dict[str, str]] = None,
+        revocation_provider: Optional[Callable[[], Dict[str, Any]]] = None,
         receipt_log_path: str | Path = "claude_agent_aer1.jsonl",
     ):
         self.private_key_hex = private_key_hex
@@ -27,6 +29,7 @@ class HektClaudeAgentHooks:
         self.allowed_tools = set(allowed_tools) if allowed_tools is not None else None
         self.approval_required_tools = set(approval_required_tools or {"Bash", "Write", "Edit"})
         self.trusted_approver_keys = dict(trusted_approver_keys or {})
+        self.revocation_provider = revocation_provider
         self.receipt_log_path = Path(receipt_log_path)
         from hekt_nova.nonce_store import SqliteNonceStore
         self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
@@ -63,13 +66,17 @@ class HektClaudeAgentHooks:
                 }
             ],
         }
+        rev = self.revocation_provider() if self.revocation_provider else {}
+        gid = str(rev.get("grant_id", f"claude-grant-{call_id}"))
+        kid_v = str(rev.get("kid", "claude-k1"))
         dispatch = verify_dispatch_boundary(
             scenario,
-            enqueued_grant_revision=1,
-            current_grant_revision=1,
-            grant_id=f"claude-grant-{call_id}",
-            revoked_grant_ids=[f"claude-grant-{call_id}"] if grant_revoked else [],
-            kid="claude-k1",
+            enqueued_grant_revision=int(rev.get("enqueued_grant_revision", 1)),
+            current_grant_revision=int(rev.get("current_grant_revision", 1)),
+            grant_id=gid,
+            revoked_grant_ids=list(rev.get("revoked_grant_ids", [gid] if grant_revoked else [])),
+            kid=kid_v,
+            revoked_kids=list(rev.get("revoked_kids", [])),
         )
         if dispatch.get("execution_authorization") != "permitted_in_model":
             err_code = (dispatch.get("dispatch_check") or {}).get("error_code") or -32050

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import hashlib, json
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
+# NOTE: Inject `revocation_provider` in production; fallback ctx flags are demo placeholders only.
 from hekt_nova.governance import verify_dispatch_boundary, verify_human_approval_token
 
 class HektAdkToolGuard:
@@ -19,12 +20,14 @@ class HektAdkToolGuard:
         public_key_hex: str,
         require_human_approval: bool = False,
         trusted_approver_keys: Optional[Dict[str, str]] = None,
+        revocation_provider: Optional[Callable[[], Dict[str, Any]]] = None,
         receipt_log_path: str | Path = "google_adk_aer1.jsonl",
     ):
         self.private_key_hex = private_key_hex
         self.public_key_hex = public_key_hex
         self.require_human_approval = require_human_approval
         self.trusted_approver_keys = dict(trusted_approver_keys or {})
+        self.revocation_provider = revocation_provider
         self.receipt_log_path = Path(receipt_log_path)
         from hekt_nova.nonce_store import SqliteNonceStore
         self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
@@ -57,14 +60,17 @@ class HektAdkToolGuard:
                 }
             ],
         }
+        rev = self.revocation_provider() if self.revocation_provider else {}
+        gid = str(rev.get("grant_id", "adk-grant-1"))
+        kid_v = str(rev.get("kid", "adk-k1"))
         dispatch = verify_dispatch_boundary(
             scenario,
-            enqueued_grant_revision=1,
-            current_grant_revision=1,
-            grant_id="adk-grant-1",
-            revoked_grant_ids=["adk-grant-1"] if grant_revoked else [],
-            kid="adk-k1",
-            revoked_kids=["adk-k1"] if key_revoked else [],
+            enqueued_grant_revision=int(rev.get("enqueued_grant_revision", 1)),
+            current_grant_revision=int(rev.get("current_grant_revision", 1)),
+            grant_id=gid,
+            revoked_grant_ids=list(rev.get("revoked_grant_ids", [gid] if grant_revoked else [])),
+            kid=kid_v,
+            revoked_kids=list(rev.get("revoked_kids", [kid_v] if key_revoked else [])),
         )
         if dispatch.get("execution_authorization") != "permitted_in_model":
             return {

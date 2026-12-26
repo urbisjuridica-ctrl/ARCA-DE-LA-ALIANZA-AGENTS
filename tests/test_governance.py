@@ -789,3 +789,34 @@ def test_v330_redteam_remediation_pqc_binding_sidecar_chain_replay_and_ts_parity
 
     out = subprocess.check_output(["node", "-e", 'import("./packages/hekt-nova-ts/src/verifier.mjs").then(m=>console.log(JSON.stringify(m.verifyMessage("[H::AGT] kid=unknown-kid | sig=' + "a"*128 + ' -> emit=REGISTER_PRESENCE",{trustedKeys:{"other-kid":"' + "bb"*32 + '"}}))))'], text=True)
     assert json.loads(out)["status"] == "REJECTED"
+
+def test_v331_adapters_enforce_authoritative_revocation_provider_and_revision_drift(tmp_path):
+    from hekt_nova.crypto_signer import generate_keypair
+    from examples.mcp_audit_wrapper.hekt_mcp_audit_proxy import HektMcpAuditWrapper
+    from examples.openai_agents_sdk.hekt_openai_guard import hekt_verified_tool
+
+    priv, pub = generate_keypair()
+    state = {"enqueued_grant_revision": 1, "current_grant_revision": 2, "grant_id": "g-live", "revoked_grant_ids": []}
+    proxy = HektMcpAuditWrapper(
+        lambda r: {"jsonrpc": "2.0", "id": r["id"], "result": {"ok": True}},
+        private_key_hex=priv,
+        public_key_hex=pub,
+        allowed_tools={"read_file"},
+        revocation_provider=lambda: state,
+        receipt_log_path=tmp_path / "mcp_rev.jsonl",
+    )
+    drifted = proxy.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "read_file", "arguments": {}}})
+    assert drifted["error"]["code"] == -32056 and "HEKT_GRANT_REVISION_DRIFT" in drifted["error"]["message"]
+
+    state["current_grant_revision"] = 1
+    state["revoked_grant_ids"] = ["g-live"]
+
+    @hekt_verified_tool(tool_name="fetch_doc", private_key_hex=priv, public_key_hex=pub, revocation_provider=lambda: state, receipt_log_path=tmp_path / "oa_rev.jsonl")
+    def fetch_doc(doc_id: str) -> str:
+        return doc_id
+
+    try:
+        fetch_doc(doc_id="D1")
+        assert False, "Expected revocation block from authoritative provider"
+    except PermissionError as exc:
+        assert "HEKT_GRANT_REVOKED_AT_DISPATCH" in str(exc)

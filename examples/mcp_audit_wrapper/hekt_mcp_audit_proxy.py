@@ -7,7 +7,8 @@ from typing import Any, Callable, Dict, Optional, Set
 
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
 from hekt_nova.crypto_signer import generate_keypair, sign_header_payload, verify_header_signature
-from hekt_nova.governance import issue_human_approval_token, verify_human_approval_token
+# NOTE: Inject `revocation_provider` in production so grant/key revocations and revision drift are checked against an authoritative source.
+from hekt_nova.governance import issue_human_approval_token, verify_dispatch_boundary, verify_human_approval_token
 
 class HektMcpAuditWrapper:
     """Wraps any upstream MCP JSON-RPC handler with allowlist gating, human-approval bounds & AER-1 receipts."""
@@ -21,6 +22,7 @@ class HektMcpAuditWrapper:
         allowed_tools: Set[str],
         approval_required_tools: Optional[Set[str]] = None,
         trusted_approver_keys: Optional[Dict[str, str]] = None,
+        revocation_provider: Optional[Callable[[], Dict[str, Any]]] = None,
         receipt_log_path: str | Path = "mcp_audit_aer1.jsonl",
     ):
         self.upstream_handler = upstream_handler
@@ -29,6 +31,7 @@ class HektMcpAuditWrapper:
         self.allowed_tools = set(allowed_tools)
         self.approval_required_tools = set(approval_required_tools or ())
         self.trusted_approver_keys = dict(trusted_approver_keys or {})
+        self.revocation_provider = revocation_provider
         self.receipt_log_path = Path(receipt_log_path)
         from hekt_nova.nonce_store import SqliteNonceStore
         self._approval_store = SqliteNonceStore(str(self.receipt_log_path) + ".approvals.sqlite3", retention_seconds=86400)
@@ -49,6 +52,19 @@ class HektMcpAuditWrapper:
             av = verify_human_approval_token(human_approval, expected_action=tool_name, actual_params=arguments, trusted_approver_keys=self.trusted_approver_keys, expected_agent_id=agent_id, expected_task_id=task_id, used_approval_ids=self._approval_store)
             if not av["verified"]:
                 return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32056, "message": f"HEKT_MCP_HUMAN_APPROVAL_REQUIRED:{tool_name}:{av['reason']}"}}
+
+        rev = self.revocation_provider() if self.revocation_provider else {}
+        dispatch = verify_dispatch_boundary(
+            {"id": f"mcp-{req_id}", "action": "execute", "actor": agent_id or "mcp-client", "approval": "simulated_valid", "workers": [{"worker_id": agent_id or "mcp-client", "delegated_permissions": ["EXECUTE_ROLE_CHANGE"], "human_approval_required": tool_name in self.approval_required_tools}]},
+            enqueued_grant_revision=int(rev.get("enqueued_grant_revision", 1)),
+            current_grant_revision=int(rev.get("current_grant_revision", 1)),
+            grant_id=str(rev.get("grant_id", f"mcp-grant-{tool_name}")),
+            revoked_grant_ids=list(rev.get("revoked_grant_ids", [])),
+            kid=str(rev.get("kid", "mcp-k1")),
+            revoked_kids=list(rev.get("revoked_kids", [])),
+        )
+        if dispatch.get("execution_authorization") != "permitted_in_model":
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32056, "message": f"HEKT_MCP_DISPATCH_BLOCKED:{dispatch.get('blockers')}"}}
 
         canonical_claim = json.dumps({"method": method, "tool": tool_name, "arguments": arguments}, sort_keys=True, separators=(",", ":")).encode("utf-8")
         claim_digest = hashlib.sha256(canonical_claim).hexdigest()
