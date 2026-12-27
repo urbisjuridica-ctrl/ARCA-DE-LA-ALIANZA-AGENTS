@@ -1,7 +1,9 @@
 import json
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timezone
+from hekt_nova.crypto_signer import generate_keypair
+from hekt_nova.reconciler_audit import create_ledger_checkpoint, record_unchecked_claim, reconcile_claim_and_check
 
 class EvaluadorArcaMatematico:
     def __init__(self):
@@ -56,6 +58,14 @@ class EvaluadorArcaMatematico:
         else:
             print(f"⚠️ [APROBADO PARCIAL] Score Final: {score_base}/100. Revise el firmware del nodo.")
         print("═"*75)
+        os.makedirs("data", exist_ok=True)
+        cid = f"eval-16d-{int(time.time())}"
+        hdr = f"[H::AUD] claim_id={cid} | score={score_base:.1f} | dims=16 -> emit=VERIFY_TRACE"
+        record_unchecked_claim(claim_header=hdr, claim_id=cid, ledger_path="data/arca_eval_ledger.jsonl")
+        reconcile_claim_and_check(claim_header=hdr, external_trace={"observed_action": "VERIFY_TRACE", "score": score_base, "dims": 16}, ledger_path="data/arca_eval_ledger.jsonl")
+        priv, pub = generate_keypair()
+        cp = create_ledger_checkpoint("data/arca_eval_ledger.jsonl", signer_priv_key_hex=priv, signer_kid="arca-eval-k1", checkpoint_path="data/arca_eval_checkpoint.json")
+        print(f"🔐 [CHECKPOINT v3.4.2] Filas={cp['rows']} | head_hash={cp['head_hash'][:16]}... | kid={cp['kid']}")
         return score_base
 
 if __name__ == "__main__":

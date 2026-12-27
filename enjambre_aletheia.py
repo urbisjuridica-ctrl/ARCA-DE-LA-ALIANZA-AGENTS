@@ -3,6 +3,7 @@ import re
 import time
 from typing import Dict, Any
 from hekt_nova.agent_runtime import SignedAgentEmitter
+from hekt_nova.nonce_store import SqliteNonceStore
 from hekt_external_verifier import verify_message, canonicalize_text_bytes
 
 HEKT_EMITTER = SignedAgentEmitter("enjambre_aletheia")
@@ -60,7 +61,9 @@ class AgenteManifiesto:
         return {"ok": True, "agente": self.nombre, "razon": "ETICA_NO_INTRUSION_OK"}
 
 class EnjambreAletheia:
-    def __init__(self):
+    def __init__(self, nonce_db_path: str = "data/arca_swarm_nonces.db"):
+        os.makedirs(os.path.dirname(nonce_db_path) or ".", exist_ok=True)
+        HEKT_EMITTER.nonce_store = SqliteNonceStore(nonce_db_path, retention_seconds=86400)
         self.indexador = AgenteIndexador()
         self.api_node = AgenteAPINode()
         self.manifiesto = AgenteManifiesto()
