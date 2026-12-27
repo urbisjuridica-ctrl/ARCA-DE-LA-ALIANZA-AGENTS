@@ -57,15 +57,19 @@ def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str],
         tm = _TS_RE.search(hdr)
         if not tm or abs(int(time.time()) - int(tm.group(1))) > max_age:
             return {"ok": False, "reason": f"{role}_TIMESTAMP_EXPIRED_OR_FUTURE"}
+    nonce_key = None
     if store is not None:
         if max_age is not None and getattr(store, "retention_seconds", 0) < max(900, 2 * max_age):
             return {"ok": False, "reason": "INSUFFICIENT_NONCE_RETENTION"}
         nm = _NONCE_RE.search(hdr)
         if not nm:
             return {"ok": False, "reason": f"{role}_MISSING_NONCE"}
-        if not store.add_if_absent(f"{pub_hex.lower()}:{nm.group(1)}"):
+        nonce_key = f"{pub_hex.lower()}:{nm.group(1)}"
+        if getattr(store, "_commit_deferred", False):
+            pass
+        elif not store.add_if_absent(nonce_key):
             return {"ok": False, "reason": "NONCE_REPLAY_DETECTED"}
-    return {"ok": True, "hdr": hdr, "unsigned_hdr": unsigned_hdr, "body": body, "actual_sha": actual_sha}
+    return {"ok": True, "hdr": hdr, "unsigned_hdr": unsigned_hdr, "body": body, "actual_sha": actual_sha, "nonce_key": nonce_key}
 
 def verify_dual_signed_hekt_and_aer1(
     producer_claim_message: str,
@@ -91,12 +95,18 @@ def verify_dual_signed_hekt_and_aer1(
     live_ready = all(x is not None for x in (expected_audience, max_age_seconds, nonce_store))
     if not live_ready and not allow_stateless_historical_audit:
         return {"verified": False, "execution_permitted": False, "reason": "MISSING_LIVE_REPLAY_CONTROLS"}
-    p_res = _verify_single_envelope(producer_claim_message, producer_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "PRODUCER")
-    if not p_res["ok"]:
-        return {"verified": False, "execution_permitted": False, "reason": p_res["reason"]}
-    v_res = _verify_single_envelope(verifier_check_message, verifier_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "VERIFIER")
-    if not v_res["ok"]:
-        return {"verified": False, "execution_permitted": False, "reason": v_res["reason"]}
+    if nonce_store is not None:
+        setattr(nonce_store, "_commit_deferred", True)
+    try:
+        p_res = _verify_single_envelope(producer_claim_message, producer_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "PRODUCER")
+        if not p_res["ok"]:
+            return {"verified": False, "execution_permitted": False, "reason": p_res["reason"]}
+        v_res = _verify_single_envelope(verifier_check_message, verifier_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "VERIFIER")
+        if not v_res["ok"]:
+            return {"verified": False, "execution_permitted": False, "reason": v_res["reason"]}
+    finally:
+        if nonce_store is not None:
+            setattr(nonce_store, "_commit_deferred", False)
     emit_m = _EMIT_RE.search(v_res["unsigned_hdr"])
     if "[H::AUD]" not in v_res["unsigned_hdr"] or not emit_m or emit_m.group(1) != "VERIFY_TRACE":
         return {"verified": False, "execution_permitted": False, "reason": "VERIFIER_EMIT_ACTION_INVALID"}
@@ -133,6 +143,12 @@ def verify_dual_signed_hekt_and_aer1(
     outcome = aer1_receipt["verification_status"]
     if outcome != "verified":
         return {"verified": False, "execution_permitted": False, "aer1_structural_verdict": "pass", "aer1_verification_status": outcome, "reason": f"AER1_OUTCOME_NOT_VERIFIED:{outcome}"}
+    if nonce_store is not None:
+        p_nk, v_nk = p_res["nonce_key"], v_res["nonce_key"]
+        if p_nk == v_nk or not nonce_store.add_if_absent(p_nk):
+            return {"verified": False, "execution_permitted": False, "reason": "NONCE_REPLAY_DETECTED"}
+        if not nonce_store.add_if_absent(v_nk):
+            return {"verified": False, "execution_permitted": False, "reason": "NONCE_REPLAY_DETECTED"}
     return {"verified": True, "execution_permitted": live_ready, "approved_action": prod_action, "task_id": pt_m.group(1), "producer_header_sha256": f"sha256:{actual_prod_hdr_sha}", "audit_mode": "live_replay_checked" if live_ready else "historical_offline_stateless", "reason": "DUAL_SIGNED_CLAIM_AND_CHECK_VERIFIED", "aer1_structural_verdict": "pass", "aer1_verification_status": outcome, "payload_sha256": f"sha256:{rec_body_sha}", "aer1_receipt_sha256": f"sha256:{actual_rec_sha}"}
 
 def verify_signed_hekt_and_aer1(

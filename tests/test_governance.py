@@ -981,3 +981,47 @@ def test_phase2_ledger_checkpoint_anti_truncation_and_art14_5_dual_approval(tmp_
     t1_fresh = issue_human_approval_token(approval_id="apr-1c", approver_id="reviewer-1", approver_priv_key_hex=a1_priv, action="biometric_confirm", params=bound_params, now_ts=1000)
     dual_ok = verify_dual_human_approval_tokens([t1_fresh, t2], expected_action="biometric_confirm", actual_params=bound_params, trusted_approver_keys=keys, used_approval_ids=st, now_ts=1010, session_metadata=sess)
     assert dual_ok["verified"] is True and dual_ok["approver_ids"] == ["reviewer-1", "reviewer-2"]
+
+def test_substituted_aer1_receipt_does_not_burn_valid_envelope_nonces(tmp_path):
+    import hashlib
+    from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.nonce_store import SqliteNonceStore
+    from hekt_nova.receipt_verifier import compute_aer1_receipt_sha256, verify_dual_signed_hekt_and_aer1
+
+    prod = SignedAgentEmitter("producer", key_id="p-k1", audience="a2a-prod")
+    ver = SignedAgentEmitter("auditor", key_id="v-k1", audience="a2a-prod")
+    st = SqliteNonceStore(str(tmp_path / "nonces.db"), retention_seconds=3600)
+    real_rec = to_aer1_draft26_receipt(b'{"ok":true}', verification_status="verified")
+    fake_rec = to_aer1_draft26_receipt(b'{"ok":false}', verification_status="verified")
+    rec_sha = compute_aer1_receipt_sha256(real_rec)
+    prod_msg = prod.emit_verified(
+        domain="EPI",
+        fields={"task_id": "t-burn"},
+        action="SUBMIT_RESULT",
+        body='{"ok":true}',
+    )["message"]
+    prod_hdr_sha = hashlib.sha256(prod_msg.splitlines()[0].encode("utf-8")).hexdigest()
+    ver_msg = ver.emit_verified(
+        domain="AUD",
+        fields={
+            "task_id": "t-burn",
+            "approved_action": "SUBMIT_RESULT",
+            "producer_header_sha256": prod_hdr_sha,
+            "aer1_receipt_sha256": rec_sha,
+        },
+        action="VERIFY_TRACE",
+        body='{"ok":true}',
+    )["message"]
+
+    bad = verify_dual_signed_hekt_and_aer1(
+        prod_msg, prod.pub_hex, ver_msg, ver.pub_hex, fake_rec,
+        trusted_verifier_keys=ver.trusted_keys, expected_audience="a2a-prod", max_age_seconds=300, nonce_store=st,
+    )
+    assert bad["verified"] is False
+
+    good = verify_dual_signed_hekt_and_aer1(
+        prod_msg, prod.pub_hex, ver_msg, ver.pub_hex, real_rec,
+        trusted_verifier_keys=ver.trusted_keys, expected_audience="a2a-prod", max_age_seconds=300, nonce_store=st,
+    )
+    assert good["verified"] is True and good["execution_permitted"] is True
