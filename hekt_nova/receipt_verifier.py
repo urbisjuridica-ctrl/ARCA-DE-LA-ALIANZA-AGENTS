@@ -32,7 +32,7 @@ def _normalize_trusted_keys(keys: Optional[Union[Dict[str, str], Iterable[str]]]
     vals = keys.values() if isinstance(keys, dict) else keys
     return {k.strip().lower() for k in vals if isinstance(k, str) and k.strip()}
 
-def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str], max_age: Optional[int], store: Optional[SqliteNonceStore], role: str) -> Dict[str, Any]:
+def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str], max_age: Optional[int], store: Optional[SqliteNonceStore], role: str, *, commit_nonce: bool = True) -> Dict[str, Any]:
     if not isinstance(msg, str) or not msg.strip():
         return {"ok": False, "reason": f"EMPTY_{role}_MESSAGE"}
     parts = msg.replace("\r\n", "\n").split("\n", 1)
@@ -65,9 +65,7 @@ def _verify_single_envelope(msg: str, pub_hex: str, expected_aud: Optional[str],
         if not nm:
             return {"ok": False, "reason": f"{role}_MISSING_NONCE"}
         nonce_key = f"{pub_hex.lower()}:{nm.group(1)}"
-        if getattr(store, "_commit_deferred", False):
-            pass
-        elif not store.add_if_absent(nonce_key):
+        if commit_nonce and not store.add_if_absent(nonce_key):
             return {"ok": False, "reason": "NONCE_REPLAY_DETECTED"}
     return {"ok": True, "hdr": hdr, "unsigned_hdr": unsigned_hdr, "body": body, "actual_sha": actual_sha, "nonce_key": nonce_key}
 
@@ -95,18 +93,12 @@ def verify_dual_signed_hekt_and_aer1(
     live_ready = all(x is not None for x in (expected_audience, max_age_seconds, nonce_store))
     if not live_ready and not allow_stateless_historical_audit:
         return {"verified": False, "execution_permitted": False, "reason": "MISSING_LIVE_REPLAY_CONTROLS"}
-    if nonce_store is not None:
-        setattr(nonce_store, "_commit_deferred", True)
-    try:
-        p_res = _verify_single_envelope(producer_claim_message, producer_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "PRODUCER")
-        if not p_res["ok"]:
-            return {"verified": False, "execution_permitted": False, "reason": p_res["reason"]}
-        v_res = _verify_single_envelope(verifier_check_message, verifier_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "VERIFIER")
-        if not v_res["ok"]:
-            return {"verified": False, "execution_permitted": False, "reason": v_res["reason"]}
-    finally:
-        if nonce_store is not None:
-            setattr(nonce_store, "_commit_deferred", False)
+    p_res = _verify_single_envelope(producer_claim_message, producer_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "PRODUCER", commit_nonce=False)
+    if not p_res["ok"]:
+        return {"verified": False, "execution_permitted": False, "reason": p_res["reason"]}
+    v_res = _verify_single_envelope(verifier_check_message, verifier_pub_key_hex, expected_audience, max_age_seconds, nonce_store, "VERIFIER", commit_nonce=False)
+    if not v_res["ok"]:
+        return {"verified": False, "execution_permitted": False, "reason": v_res["reason"]}
     emit_m = _EMIT_RE.search(v_res["unsigned_hdr"])
     if "[H::AUD]" not in v_res["unsigned_hdr"] or not emit_m or emit_m.group(1) != "VERIFY_TRACE":
         return {"verified": False, "execution_permitted": False, "reason": "VERIFIER_EMIT_ACTION_INVALID"}

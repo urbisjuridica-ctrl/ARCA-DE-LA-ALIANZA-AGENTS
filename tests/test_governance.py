@@ -1025,3 +1025,68 @@ def test_substituted_aer1_receipt_does_not_burn_valid_envelope_nonces(tmp_path):
         trusted_verifier_keys=ver.trusted_keys, expected_audience="a2a-prod", max_age_seconds=300, nonce_store=st,
     )
     assert good["verified"] is True and good["execution_permitted"] is True
+
+def test_concurrent_dual_signed_aer1_verification_thread_safe_nonces(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import hashlib
+    from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.nonce_store import SqliteNonceStore
+    from hekt_nova.receipt_verifier import compute_aer1_receipt_sha256, verify_dual_signed_hekt_and_aer1
+
+    prod = SignedAgentEmitter("producer", key_id="p-k1", audience="a2a-prod")
+    ver = SignedAgentEmitter("auditor", key_id="v-k1", audience="a2a-prod")
+    st = SqliteNonceStore(str(tmp_path / "concurrent_nonces.db"), retention_seconds=3600)
+
+    def make_valid_case(idx: int):
+        body_str = f'{{"item":{idx}}}'
+        real_rec = to_aer1_draft26_receipt(body_str.encode("utf-8"), verification_status="verified")
+        rec_sha = compute_aer1_receipt_sha256(real_rec)
+        prod_msg = prod.emit_verified(
+            domain="EPI",
+            fields={"task_id": f"t-conc-{idx}"},
+            action="SUBMIT_RESULT",
+            body=body_str,
+        )["message"]
+        prod_hdr_sha = hashlib.sha256(prod_msg.splitlines()[0].encode("utf-8")).hexdigest()
+        ver_msg = ver.emit_verified(
+            domain="AUD",
+            fields={
+                "task_id": f"t-conc-{idx}",
+                "approved_action": "SUBMIT_RESULT",
+                "producer_header_sha256": prod_hdr_sha,
+                "aer1_receipt_sha256": rec_sha,
+            },
+            action="VERIFY_TRACE",
+            body=body_str,
+        )["message"]
+        return prod_msg, ver_msg, real_rec
+
+    valid_cases = [make_valid_case(i) for i in range(60)]
+    noise_cases = [make_valid_case(1000 + i) for i in range(40)]
+    fake_rec = to_aer1_draft26_receipt(b'{"item":"tampered"}', verification_status="verified")
+
+    def run_valid(c):
+        p_msg, v_msg, rec = c
+        return verify_dual_signed_hekt_and_aer1(
+            p_msg, prod.pub_hex, v_msg, ver.pub_hex, rec,
+            trusted_verifier_keys=ver.trusted_keys, expected_audience="a2a-prod", max_age_seconds=300, nonce_store=st,
+        )
+
+    def run_noise(c):
+        p_msg, v_msg, _ = c
+        return verify_dual_signed_hekt_and_aer1(
+            p_msg, prod.pub_hex, v_msg, ver.pub_hex, fake_rec,
+            trusted_verifier_keys=ver.trusted_keys, expected_audience="a2a-prod", max_age_seconds=300, nonce_store=st,
+        )
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        futs_valid = [pool.submit(run_valid, c) for c in valid_cases]
+        futs_noise = [pool.submit(run_noise, c) for c in noise_cases]
+        res_valid = [f.result() for f in futs_valid]
+        res_noise = [f.result() for f in futs_noise]
+
+    assert all(r["verified"] is True and r["execution_permitted"] is True for r in res_valid)
+    assert all(r["verified"] is False for r in res_noise)
+    retry_noise = [run_valid(c) for c in noise_cases]
+    assert all(r["verified"] is True for r in retry_noise)
