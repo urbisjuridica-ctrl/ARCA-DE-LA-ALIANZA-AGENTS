@@ -206,6 +206,10 @@ def reconcile_claim_and_check(claim_header: str, external_trace: dict | None, le
         "check_hash": check_hash,
         "prev_hash": prev_hash
     }
+    if parsed["fields"].get("task_id"):
+        record["task_id"] = parsed["fields"]["task_id"]
+    if parsed["fields"].get("grant_id"):
+        record["grant_id"] = parsed["fields"]["grant_id"]
     record["record_hash"] = _canonical_sha256(record)
 
     record = _locked_append_line(ledger_path, json.dumps(record, ensure_ascii=False) + "\n")
@@ -242,6 +246,9 @@ def record_unchecked_claim(
     claim_header: str,
     claim_id: str,
     ledger_path: str = "witness_ledger.jsonl",
+    *,
+    task_id: str | None = None,
+    grant_id: str | None = None,
 ) -> dict:
     """Registra explícitamente en el ledger append-only un Claim que aterrizó antes de que corra ningún Check (verdict='NOT_CHECKED')."""
     import hashlib, json, os
@@ -254,6 +261,11 @@ def record_unchecked_claim(
             if lines:
                 prev_hash = json.loads(lines[-1]).get("record_hash", prev_hash)
 
+    import re as _re
+    m_tid = _re.search(r"\btask_id=([^\s|]+)", claim_header or "")
+    m_gid = _re.search(r"\bgrant_id=([^\s|]+)", claim_header or "")
+    eff_task_id = task_id or (m_tid.group(1) if m_tid else None)
+    eff_grant_id = grant_id or (m_gid.group(1) if m_gid else None)
     entry = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "claim_id": claim_id,
@@ -262,6 +274,10 @@ def record_unchecked_claim(
         "check_sha256": None,
         "prev_hash": prev_hash,
     }
+    if eff_task_id:
+        entry["task_id"] = eff_task_id
+    if eff_grant_id:
+        entry["grant_id"] = eff_grant_id
     entry["record_hash"] = _canonical_sha256(entry)
     entry["row_hash"] = entry["record_hash"]
     entry = _locked_append_line(ledger_path, json.dumps(entry, sort_keys=True) + "\n")
@@ -328,3 +344,30 @@ def verify_ledger_against_checkpoint(ledger_path = None, *, checkpoint: dict, tr
     elif len(hashes) >= cp_rows and hashes[cp_rows - 1] != cp_hash:
         return False, {"valid": False, "reason": "LEDGER_CHECKPOINT_HISTORY_DIVERGENCE", "checkpoint_rows": cp_rows, "expected_hash": cp_hash, "actual_hash": hashes[cp_rows - 1]}
     return True, {"valid": True, "rows": info["rows"], "head_hash": info["head_hash"], "checkpoint_rows": cp_rows, "checkpoint_verified": True}
+
+
+def query_ledger_by_correlation(
+    ledger_path: str = "witness_ledger.jsonl",
+    *,
+    task_id: str | None = None,
+    grant_id: str | None = None,
+) -> tuple[bool, dict]:
+    if not task_id and not grant_id:
+        return False, {"valid": False, "reason": "MISSING_CORRELATION_KEY", "rows": []}
+    ok, info = verify_ledger_chain(ledger_path)
+    if not ok:
+        return False, info
+    if not os.path.exists(ledger_path):
+        return True, {"valid": True, "rows": []}
+    matched = []
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        for ln in f:
+            if not ln.strip():
+                continue
+            row = json.loads(ln)
+            r_fields = (row.get("claim") or {}).get("fields") or {}
+            r_tid = row.get("task_id") or r_fields.get("task_id")
+            r_gid = row.get("grant_id") or r_fields.get("grant_id")
+            if (task_id and r_tid == task_id) or (grant_id and r_gid == grant_id):
+                matched.append(row)
+    return True, {"valid": True, "count": len(matched), "rows": matched}

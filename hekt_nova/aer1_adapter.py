@@ -38,6 +38,11 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
     }
     if row.get("retry_of_claim_id"):
         receipt["retry_of_claim_id"] = row["retry_of_claim_id"]
+    r_fields = (row.get("claim") or {}).get("fields") or {}
+    if row.get("task_id") or r_fields.get("task_id"):
+        receipt["task_id"] = row.get("task_id") or r_fields.get("task_id")
+    if row.get("grant_id") or r_fields.get("grant_id"):
+        receipt["grant_id"] = row.get("grant_id") or r_fields.get("grant_id")
     if aer1_status == "not checked" or verdict in ("CONFLICT", "LEDGER_ANOMALY"):
         receipt["reason"] = row.get("reason", "MISSING_EXTERNAL_TRACE" if aer1_status == "not checked" else "DUPLICATE_OR_CONFLICTING_RESOLUTION")
     return receipt

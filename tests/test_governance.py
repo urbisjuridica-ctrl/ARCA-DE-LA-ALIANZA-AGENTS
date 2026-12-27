@@ -1097,3 +1097,33 @@ def test_evaluador_arca_16d_automated(tmp_path):
     d = ev.evaluar_dimensiones_detallado()
     assert len(d["dimensiones"]) == 16 and d["score"] == 100.0 and all(x["aprobado"] for x in d["dimensiones"].values())
     assert ev.ejecutar_analisis_combinado() == 100.0
+
+def test_har09_ledger_and_aer1_cross_agent_correlation_by_task_and_grant(tmp_path):
+    from hekt_nova.aer1_adapter import ledger_row_to_aer1_receipt
+    from hekt_nova.reconciler_audit import query_ledger_by_correlation, reconcile_claim_and_check, record_unchecked_claim
+
+    lp = str(tmp_path / "har09.jsonl")
+    # 1. Dispatch veto for task-B under grant-B1
+    veto_hdr = "[H::AUD] claim_id=c-veto-b | task_id=task-B | grant_id=grant-B1 | declared_action=tool_call -> emit=VERIFY_TRACE"
+    record_unchecked_claim(veto_hdr, claim_id="c-veto-b", ledger_path=lp)
+    r_veto = reconcile_claim_and_check(veto_hdr, {"observed_action": "tool_call"}, ledger_path=lp)
+    assert r_veto["task_id"] == "task-B" and r_veto["grant_id"] == "grant-B1"
+
+    # 2. Unchecked read placeholder for task-B (never executed/read yet)
+    read_b_hdr = "[H::AUD] claim_id=c-read-b | task_id=task-B | grant_id=grant-B1 -> emit=VERIFY_TRACE"
+    row_b_unchecked = record_unchecked_claim(read_b_hdr, claim_id="c-read-b", ledger_path=lp)
+    aer1_b = ledger_row_to_aer1_receipt(row_b_unchecked)
+    assert aer1_b["verification_status"] == "not checked" and aer1_b["task_id"] == "task-B"
+
+    # 3. Late read arrives for unrelated task-A under grant-A1
+    read_a_hdr = "[H::AUD] claim_id=c-read-a | task_id=task-A | grant_id=grant-A1 | declared_action=tool_call -> emit=VERIFY_TRACE"
+    reconcile_claim_and_check(read_a_hdr, {"observed_action": "tool_call"}, ledger_path=lp)
+
+    # 4. Querying by task-B / grant-B1 isolates B cleanly and rejects empty keys fail-closed
+    bad_ok, bad_info = query_ledger_by_correlation(lp)
+    assert bad_ok is False and bad_info["reason"] == "MISSING_CORRELATION_KEY"
+
+    ok_b, info_b = query_ledger_by_correlation(lp, task_id="task-B")
+    assert ok_b is True and info_b["count"] == 3
+    assert all(r["task_id"] == "task-B" and r["grant_id"] == "grant-B1" for r in info_b["rows"])
+    assert info_b["rows"][-1]["verdict"] == "NOT_CHECKED"
