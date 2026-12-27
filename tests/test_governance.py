@@ -1090,3 +1090,10 @@ def test_concurrent_dual_signed_aer1_verification_thread_safe_nonces(tmp_path):
     assert all(r["verified"] is False for r in res_noise)
     retry_noise = [run_valid(c) for c in noise_cases]
     assert all(r["verified"] is True for r in retry_noise)
+
+def test_evaluador_arca_16d_automated(tmp_path):
+    from evaluador_arca import EvaluadorArcaMatematico
+    ev = EvaluadorArcaMatematico(ledger_path=str(tmp_path / "e.jsonl"), checkpoint_path=str(tmp_path / "c.json"))
+    d = ev.evaluar_dimensiones_detallado()
+    assert len(d["dimensiones"]) == 16 and d["score"] == 100.0 and all(x["aprobado"] for x in d["dimensiones"].values())
+    assert ev.ejecutar_analisis_combinado() == 100.0
