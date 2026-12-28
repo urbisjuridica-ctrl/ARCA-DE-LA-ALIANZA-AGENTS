@@ -1,0 +1,8 @@
+{
+  "head_hash": "bce4088b966a32e16c0ebdc3a326e14e8cbd40241b473642d401d2b8db8d0e35",
+  "kid": "arca-her-cp-k1",
+  "rows": 2,
+  "signature": "41694af3f4586c26a7d3a3e0699a8552311893bdfddee1e30edd0f911085a47e494963f3efc90af8aceb2fa3230d218f48ee620f42b4fd49cbbdcce163f2db03",
+  "signed_payload": "[H::AUD] checkpoint_rows=2 | head_hash=bce4088b966a32e16c0ebdc3a326e14e8cbd40241b473642d401d2b8db8d0e35 | kid=arca-her-cp-k1 | ts_utc=2026-12-27T21:58:00Z -> emit=COMMIT_WITNESS",
+  "ts_utc": "2026-12-27T21:58:00Z"
+}
