@@ -63,3 +63,15 @@ console.log("TS Crypto Parity Suite PASSED (torsion, S<L, ts +-300/301, replay, 
   await assert.rejects(() => guarded({ task: "transfer", hektMessage: signed }), /REPLAY_DETECTED/);
   console.log("TS withHektNova Middleware Suite PASSED");
 })();
+
+import { queryCorrelatedLedgerRows } from "../src/verifier.mjs";
+const r1 = { claim_id: "c1", task_id: "t-ts-1", grant_id: "g-ts-1", verdict: "MATCH", prev_hash: "0".repeat(64), record_hash: "a".repeat(64) };
+const r2 = { claim_id: "c2", task_id: "t-ts-1", grant_id: "g-ts-1", verdict: "NOT_CHECKED", prev_hash: "a".repeat(64), record_hash: "b".repeat(64) };
+const r3 = { claim_id: "c3", task_id: "t-ts-2", grant_id: "g-ts-2", verdict: "MATCH", prev_hash: "b".repeat(64), record_hash: "c".repeat(64) };
+assert.equal(queryCorrelatedLedgerRows([r1, r2, r3], {}).reason, "MISSING_CORRELATION_KEY");
+const qTs = queryCorrelatedLedgerRows([r1, r2, r3], { taskId: "t-ts-1" });
+assert.equal(qTs.valid, true);
+assert.equal(qTs.count, 2);
+assert.equal(qTs.rows[1].verdict, "NOT_CHECKED");
+assert.equal(queryCorrelatedLedgerRows([r1, { ...r2, prev_hash: "f".repeat(64) }], { taskId: "t-ts-1" }).reason, "PREV_HASH_MISMATCH");
+console.log("TS Correlated Ledger Suite PASSED");

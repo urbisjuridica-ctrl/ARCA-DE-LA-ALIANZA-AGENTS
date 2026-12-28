@@ -215,3 +215,33 @@ export function verifyAer1Draft26Receipt(receipt, opts = {}) {
   const idVerified = Boolean((opts.expectedId && receipt.id === opts.expectedId) || (opts.expectedReceiptUrl && receipt.receipt_url === opts.expectedReceiptUrl));
   return { structural_verdict: "pass", reason: "AER1_DRAFT26_SECTION6_PASS", output_hash: outHash, metadata_hash: metaHash, id_verdict: idVerified ? "verified" : "unverified", anchors };
 }
+
+export function queryCorrelatedLedgerRows(rows, opts = {}) {
+  const { taskId = null, grantId = null } = opts || {};
+  if (!taskId && !grantId) {
+    return { valid: false, reason: "MISSING_CORRELATION_KEY", count: 0, rows: [] };
+  }
+  if (!Array.isArray(rows)) {
+    return { valid: false, reason: "INVALID_LEDGER_ROWS", count: 0, rows: [] };
+  }
+  let expectedPrev = "0".repeat(64);
+  const matched = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row !== "object") {
+      return { valid: false, reason: "NON_OBJECT_ROW", corrupt_line: i + 1, count: 0, rows: [] };
+    }
+    if ("prev_hash" in row && row.prev_hash !== expectedPrev) {
+      return { valid: false, reason: "PREV_HASH_MISMATCH", corrupt_line: i + 1, count: 0, rows: [] };
+    }
+    const storedHash = row.record_hash || row.row_hash;
+    if (storedHash) expectedPrev = storedHash;
+    const fields = (row.claim && row.claim.fields) || {};
+    const rTid = row.task_id || fields.task_id;
+    const rGid = row.grant_id || fields.grant_id;
+    if ((taskId && rTid === taskId) || (grantId && rGid === grantId)) {
+      matched.push(row);
+    }
+  }
+  return { valid: true, count: matched.length, rows: matched };
+}

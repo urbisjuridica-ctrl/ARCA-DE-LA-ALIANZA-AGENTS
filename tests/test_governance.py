@@ -1127,3 +1127,25 @@ def test_har09_ledger_and_aer1_cross_agent_correlation_by_task_and_grant(tmp_pat
     assert ok_b is True and info_b["count"] == 3
     assert all(r["task_id"] == "task-B" and r["grant_id"] == "grant-B1" for r in info_b["rows"])
     assert info_b["rows"][-1]["verdict"] == "NOT_CHECKED"
+
+def test_mcp_query_correlated_ledger_tool(tmp_path):
+    import json
+    from hekt_nova.mcp_server import handle_rpc
+    from hekt_nova.reconciler_audit import reconcile_claim_and_check, record_unchecked_claim
+
+    lp = str(tmp_path / "mcp_corr.jsonl")
+    h1 = "[H::AUD] claim_id=c1 | task_id=t-mcp-1 | grant_id=g-mcp-1 | declared_action=tool_call -> emit=VERIFY_TRACE"
+    h2 = "[H::AUD] claim_id=c2 | task_id=t-mcp-1 | grant_id=g-mcp-1 -> emit=VERIFY_TRACE"
+    reconcile_claim_and_check(h1, {"observed_action": "tool_call"}, ledger_path=lp)
+    record_unchecked_claim(h2, claim_id="c2", ledger_path=lp)
+
+    tools = handle_rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
+    assert any(t["name"] == "query_correlated_ledger" for t in tools)
+
+    err_res = handle_rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "query_correlated_ledger", "arguments": {"ledger_path": lp}}})["result"]
+    assert err_res["isError"] is True
+
+    ok_res = handle_rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "query_correlated_ledger", "arguments": {"ledger_path": lp, "task_id": "t-mcp-1"}}})["result"]
+    assert ok_res["isError"] is False
+    payload = json.loads(ok_res["content"][0]["text"])
+    assert payload["count"] == 2 and payload["rows"][-1]["verdict"] == "NOT_CHECKED"
