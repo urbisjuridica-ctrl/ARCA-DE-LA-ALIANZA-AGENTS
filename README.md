@@ -157,6 +157,7 @@ import { withHektNova } from "@arca-agents/hekt-nova";
 ```
 ### Auditoría Formal, Criptografía Ed25519 y Conformidad (`HEKT-NOVA v3.5.0`)
 
+- **A2A Extension Specification (`docs/A2A_EXTENSION_SPEC.md` & `VERIFICATION_MANIFEST.json`):** Optional `application/hekt-nova` A2A wire contract, signed verification manifest, and conformance vectors (`tests/hekt_conformance_vectors.json`).
 - **One-Page Threat Model (docs/THREAT_MODEL.md):** Explicit trust boundaries, mitigated attacks (`v3.1.0`–`v3.5.0`), and out-of-scope assumptions.
 - **Enterprise Adoption & EU AI Act Art. 12 Guide (`docs/ENTERPRISE_ADOPTION_EU_AI_ACT.md` | [ES](docs/ENTERPRISE_ADOPTION_EU_AI_ACT_ES.md)):** Production deployment patterns (zero-code sidecar, MCP, multi-replica Redis, JWKS/TTL rotation, and AER-1 receipts).
 - **Especificación Determinista (`SPEC_v3_0_0.md`):** Gramática estricta con anclas `\Z`, orden de precedencia de 11 etapas y separación `VALID` / `WELL_FORMED` / `UNVERIFIED` / `REJECTED`.
