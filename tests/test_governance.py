@@ -1149,3 +1149,8 @@ def test_mcp_query_correlated_ledger_tool(tmp_path):
     assert ok_res["isError"] is False
     payload = json.loads(ok_res["content"][0]["text"])
     assert payload["count"] == 2 and payload["rows"][-1]["verdict"] == "NOT_CHECKED"
+
+def test_production_mcp_a2a_e2e_example(tmp_path):
+    from examples.production_mcp_a2a_e2e.demo_e2e import run_production_e2e_flow
+    res = run_production_e2e_flow(tmp_path)
+    assert res["handoff_valid"] is True and res["verdict"] == "MATCH" and res["aer1_status"] == "verified"
