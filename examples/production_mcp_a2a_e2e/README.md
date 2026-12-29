@@ -1,4 +1,4 @@
-# Production Reference: A2A + MCP + Witness Ledger + AER-1 (`HEKT-NOVA v3.5.0`)
+# Production Reference: A2A + MCP + Witness Ledger + AER-1 (`HEKT-NOVA v3.5.1`)
 
 End-to-end verifiable multi-agent reference pipeline (`demo_e2e.py`) and 1-command Docker A2A server:
 1. **A2A Agent Card & Handoff (`verify_a2a_handoff` + `SqliteNonceStore`):** Verifies `jsonrpc.id`, `taskId`, canonical SHA-256 digests, and replay protection.
@@ -9,15 +9,15 @@ End-to-end verifiable multi-agent reference pipeline (`demo_e2e.py`) and 1-comma
 ## Option A: 1-Command Docker Run (Zero Local Dependencies)
 ```bash
 cd examples/production_mcp_a2a_e2e
-docker build -t hekt-nova-a2a:3.5.0 .
-docker run --rm -p 8080:8080 hekt-nova-a2a:3.5.0
+docker build -t hekt-nova-a2a:3.5.1 .
+docker run --rm -p 8080:8080 hekt-nova-a2a:3.5.1
 # In another terminal: curl -s http://127.0.0
 # Or run the full E2E audit pipeline inside the container:
-docker run --rm hekt-nova-a2a:3.5.0 python3 /app/demo_e2e.py
+docker run --rm hekt-nova-a2a:3.5.1 python3 /app/demo_e2e.py
 ```
 
 ## Option B: Local Python Run
 ```bash
-pip install "hekt-nova[crypto]==3.5.0"
+pip install "hekt-nova[crypto]==3.5.1"
 python3 examples/production_mcp_a2a_e2e/demo_e2e.py
 ```

@@ -10,7 +10,7 @@ from hekt_nova.reconciler_audit import create_ledger_checkpoint, reconcile_claim
 
 def run_production_e2e_flow(work_dir: Path) -> dict:
     lp, cp_path = str(work_dir / "ledger.jsonl"), str(work_dir / "cp.json")
-    card = build_a2a_agent_card("Arca-Audit-Worker", "Verifiable A2A + MCP worker (HEKT-NOVA v3.5.0)", "https://example.org")
+    card = build_a2a_agent_card("Arca-Audit-Worker", "Verifiable A2A + MCP worker (HEKT-NOVA v3.5.1)", "https://example.org")
     em = SignedAgentEmitter("producer-node", key_id="prod-k1", audience="arca-prod")
     tid, gid, cid, payload = "task-prod-2026-01", "grant-eu-art12-99", "claim-prod-001", {"artifact": "report.json", "status": "ok"}
     phash = sha256_canonical_json(payload)

@@ -1158,4 +1158,4 @@ def test_production_mcp_a2a_e2e_example(tmp_path):
 def test_production_example_dockerfile_exists():
     from pathlib import Path
     df = Path("examples/production_mcp_a2a_e2e/Dockerfile").read_text("utf-8")
-    assert "hekt-nova[crypto]==3.5.0" in df and "hekt_nova.a2a_server" in df
+    assert "hekt-nova[crypto]==3.5.1" in df and "hekt_nova.a2a_server" in df
