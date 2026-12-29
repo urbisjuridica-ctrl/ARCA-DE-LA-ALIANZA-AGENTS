@@ -64,11 +64,14 @@ jobs:
             packages/hekt-nova-ts/*.tgz
             packages/hekt-nova-ts/SHA256SUMS-npm.txt
       - name: Publish to npm (if NPM_TOKEN is configured and version is new)
-        if: secrets.NPM_TOKEN != ''
         working-directory: packages/hekt-nova-ts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN not configured; skipping npm publish."
+            exit 0
+          fi
           PKG_NAME=$(node -p "require('./package.json').name")
           PKG_VER=$(node -p "require('./package.json').version")
           if npm view "${PKG_NAME}@${PKG_VER}" version >/dev/null 2>&1; then
