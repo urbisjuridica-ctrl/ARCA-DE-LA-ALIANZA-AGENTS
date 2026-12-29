@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hekt-nova"
-version = "3.5.0"
+version = "3.5.1"
 description = "Fail-closed cryptographic message & A2A task verification protocol (Ed25519 + SHA-256 + atomic anti-replay)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,6 +37,8 @@ Issues = "https://github.com/urbisjuridica-ctrl/ARCA-DE-LA-ALIANZA-AGENTS/issues
 hekt-verify = "hekt_nova.cli:main"
 hekt-a2a-server = "hekt_nova.a2a_server:main"
 hekt-verify-receipt = "hekt_nova.receipt_verifier:main"
+hekt-mcp = "hekt_nova.mcp_server:main"
+hekt-proxy = "hekt_nova.sidecar_proxy:main"
 
 [tool.setuptools]
 packages = ["hekt_nova"]
