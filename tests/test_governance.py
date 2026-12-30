@@ -1194,6 +1194,18 @@ def test_live_proxy_and_mcp_emit_conforming_aer1_draft26_receipts(tmp_path):
         r_post = body["receipts"][-1]
         assert r_post["verification_status"] == "verified"
         assert verify_aer1_draft26_receipt(r_post)["structural_verdict"] == "pass"
+        import base64
+        decoded_post = json.loads(base64.b64decode(r_post["canonical_bytes"]).decode("utf-8"))
+        assert decoded_post["verdict"] == "MATCH"
+        assert decoded_post["claim_id"] == "cl-live-1"
+        assert decoded_post["input_hash"] and decoded_post["input_hash"].startswith("sha256:")
+        assert decoded_post["check_hash"] and decoded_post["check_hash"].startswith("sha256:")
+        assert decoded_post["row_hash"]
+        assert decoded_post["issuer_claims"]["domain"] == "AUD"
+        assert decoded_post["issuer_claims"]["action"] == "VERIFY_TRACE"
+        assert decoded_post["issuer_claims"]["kid"] == "k-live"
+        assert decoded_post["issuer_claims"]["task_id"] == "tk-live-1"
+        assert decoded_post["issuer_claims"]["grant_id"] == "gr-live-1"
     finally:
         srv.shutdown()
         srv.server_close()

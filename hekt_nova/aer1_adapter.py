@@ -23,34 +23,42 @@ AER1_TO_HEKT_VERDICT = {
 }
 
 def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
-    """Convierte una fila del witness_ledger.jsonl en recibo AER-1 draft-26 (schema 0.4)."""
+    """Convierte cualquier fila del witness_ledger.jsonl (record_unchecked_claim o reconcile_claim_and_check) en recibo AER-1 draft-26 (schema 0.4)."""
     import json
     from hekt_nova.__version__ import __version__
     verdict = str(row.get('verdict', 'INCONCLUSIVE')).upper()
     aer1_status = HEKT_TO_AER1_STATUS.get(verdict, 'not checked')
-    r_fields = (row.get('claim') or {}).get('fields') or {}
+    claim_obj = row.get('claim') or {}
+    r_fields = claim_obj.get('fields') or {}
+    claim_id = row.get('claim_id') or r_fields.get('claim_id')
     task_id = row.get('task_id') or r_fields.get('task_id')
     grant_id = row.get('grant_id') or r_fields.get('grant_id')
-    claim_hash = row.get('header_sha256') or row.get('claim_sha256')
-    check_hash = row.get('trace_sha256') or row.get('check_sha256')
+    kid = claim_obj.get('kid') or r_fields.get('kid')
+    domains = claim_obj.get('domains') or []
+    domain = claim_obj.get('domain') or (domains[0] if domains else None)
+    action = claim_obj.get('action') or claim_obj.get('emit')
+    claim_hash = row.get('header_sha256') or row.get('claim_sha256') or row.get('claim_hash')
+    check_hash = row.get('trace_sha256') or row.get('check_sha256') or row.get('check_hash')
+    prev_h = row.get('prev_row_hash') or row.get('prev_hash')
+    rec_h = row.get('row_hash') or row.get('record_hash')
     has_check = bool(check_hash) or verdict in ('MATCH', 'MISMATCH', 'CONFLICT', 'LEDGER_ANOMALY')
     prov = 'EXECUTED BY HEKT-NOVA' if has_check else 'LOGGED BY AGENT'
     in_h = f'sha256:{claim_hash}' if claim_hash and not str(claim_hash).startswith('sha256:') else claim_hash
     chk_h = f'sha256:{check_hash}' if check_hash and not str(check_hash).startswith('sha256:') else check_hash
     payload = {
-        'claim_id': row.get('claim_id'),
+        'claim_id': claim_id,
         'input_hash': in_h,
         'issuer_claims': {
-            'domain': (row.get('claim') or {}).get('domain'),
-            'action': (row.get('claim') or {}).get('action'),
-            'kid': (row.get('claim') or {}).get('kid'),
+            'domain': domain,
+            'action': action,
+            'kid': kid,
             'task_id': task_id,
             'grant_id': grant_id,
         },
         'verdict': verdict,
         'check_hash': chk_h,
-        'prev_hash': row.get('prev_row_hash') or row.get('prev_hash'),
-        'row_hash': row.get('row_hash'),
+        'prev_hash': prev_h,
+        'row_hash': rec_h,
     }
     raw_b = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
     diag = row.get('reason') if (aer1_status == 'not checked' or verdict in ('CONFLICT', 'LEDGER_ANOMALY')) else None
@@ -59,11 +67,11 @@ def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
         provenance_class=prov, verification_status=aer1_status, conflict_diagnostic=diag,
     )
     rec['spec'] = 'AER-1'
-    rec['claim_id'] = row.get('claim_id')
+    rec['claim_id'] = claim_id
     rec['canonical_claim_hash'] = claim_hash
-    rec['prev_receipt_hash'] = row.get('prev_row_hash') or row.get('prev_hash')
-    rec['receipt_hash'] = row.get('row_hash')
-    rec['timestamp_utc'] = row.get('timestamp_utc') or rec['created_at']
+    rec['prev_receipt_hash'] = prev_h
+    rec['receipt_hash'] = rec_h
+    rec['timestamp_utc'] = row.get('timestamp_utc') or row.get('timestamp') or rec['created_at']
     if row.get('retry_of_claim_id'):
         rec['retry_of_claim_id'] = row['retry_of_claim_id']
     if task_id:
