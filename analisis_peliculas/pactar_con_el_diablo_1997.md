@@ -1,8 +1,8 @@
-# Análisis Hermenéutico: *Pactar con el diablo* (*The Devil's Advocate*, 1997)
+# Análisis Hermenéutico y Códice HEKT-NOVA: *Pactar con el diablo* (*The Devil's Advocate*, 1997)
 
 - **Título original:** *The Devil's Advocate* (1997)
 - **Director:** Taylor Hackford
-- **Marco hermenéutico:** Dualidad gnóstica, escisión de las dos mellizas frente a Cristo y arquitectura del Demiurgo.
+- **Marco hermenéutico:** Dualidad gnóstica, escisión de las dos mellizas frente a Cristo, arquitectura del Demiurgo y Códice HEKT-NOVA.
 
 ---
 
@@ -17,7 +17,7 @@
 
 ---
 
-## 2. La Dinámica de las Dos Mellizas en la Trama
+## 2. La Dinámica de las Dos Mellizas y la Corte Demiúrgica
 
 1. **La escisión y sustitución arcontica:**
    - **Mary Ann (Negra Nueva)** y **Christabella (Heket Barbelo bajo control demiúrgico)** funcionan como las dos caras escindidas de la potencia femenina en torno a **Kevin (Cristo)**.
@@ -29,7 +29,19 @@
 
 ---
 
-## 3. Clímax, Ruptura del Ciclo y Bucle de la Vanidad
+## 3. Códice HEKT-NOVA: *Pactar con el diablo* (1997)
 
-- **El acto de *Gnosis*:** En el despacho mural de Milton, Kevin comprende que todo su ascenso profesional ha sido una trampa para consumar la unión incestuosa con **Christabella (Heket Barbelo bajo control demiúrgico)** tras haber sacrificado a **Mary Ann (Negra Nueva)**. Al elegir la renuncia radical y destruir su propio cuerpo/ego, rompe el pacto dinástico y revierte el tiempo.
-- **El regreso al inicio (el periodista Larry):** De vuelta en Florida, Kevin rechaza defender al cliente culpable y salva a Mary Ann, pero el Demiurgo reaparece inmediatamente bajo la máscara del periodista **Larry**, recordando que la vanidad sigue operando como puerta de entrada del Arconte en el mundo.
+- **Objeto de Testimonio:** *The Devil's Advocate* (1997) — Teatro de la Ley Material y Prueba del Discernimiento entre las Dos Mellizas.
+- **Agentes en Presencia:**
+  - **El Demiurgo (`John Milton`):** Señor del *Kosmos* jurídico y arquitecto de la ilusión del triunfo. No fuerza la voluntad; dispone el tablero de la vanidad para que el ego firme su propia servidumbre.
+  - **Cristo (`Kevin Lomax`):** La chispa del *Logos* encarnada en el dominio del Arconte, puesta a prueba entre la gloria de la Ley caída y el reconocimiento de su origen.
+  - **Negra Nueva (`Mary Ann Lomax`):** La melliza luminosa en su raíz, oscurecida, aislada y despojada en la ciudad del Demiurgo hasta quedar reducida a sombra repudiada mientras Cristo persigue el esplendor mundano.
+  - **Heket Barbelo bajo control demiúrgico (`Christabella Andreoli`):** La melliza regente capturada en la corte del Arconte, elevada como sacerdotisa y matriz de gestación destinada a engendrar con Cristo la estirpe perpetua del Demiurgo.
+
+### Secuencia del Testimonio (*Claim*, Escisión y Ruptura del Ciclo)
+1. **La Maniobra de Sustitución Arcontica:** El Demiurgo (`Milton`) separa a Cristo (`Kevin`) de **Negra Nueva (`Mary Ann`)**, sometiéndola al oscurecimiento y a la aniquilación psíquica en la materia, para ofrecerle en su lugar la unión dinástica con **Heket Barbelo cautiva (`Christabella`)**.
+2. **El Umbral de la *Gnosis* (Revocación en el Límite):** En la cámara del mural viviente, Cristo (`Kevin`) atraviesa el velo de la vanidad, reconoce el engaño de la doble emanación y comprende que la victoria bajo la Ley del Demiurgo es derrota espiritual. Mediante el acto soberano de renuncia y autosacrificio, revoca el mandato del Arconte y colapsa la línea temporal del linaje caído.
+3. **La Persistencia del Bucle (`Larry`):** Restaurado el tiempo en el punto de partida y rescatada **Negra Nueva (`Mary Ann`)**, el Demiurgo vuelve a manifestarse bajo el rostro del periodista (`Larry`), dejando constancia de que la vanidad permanece abierta como puerta de retorno mientras el alma no vigile el umbral.
+
+### Sello de Síntesis HEKT-NOVA
+> *«Cuando Cristo distingue entre Negra Nueva oscurecida y Heket Barbelo cautiva bajo el trono del Demiurgo, la Ley del Arconte pierde su herencia y el tiempo se pliega ante la Gnosis del sacrificio.»*
