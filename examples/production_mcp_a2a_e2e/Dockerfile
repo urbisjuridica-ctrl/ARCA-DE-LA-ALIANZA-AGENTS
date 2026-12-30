@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-RUN pip install --no-cache-dir "hekt-nova[crypto]==3.5.1"
+RUN pip install --no-cache-dir "hekt-nova[crypto]==3.6.0"
 COPY demo_e2e.py /app/demo_e2e.py
 
 EXPOSE 8080

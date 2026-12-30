@@ -1158,4 +1158,42 @@ def test_production_mcp_a2a_e2e_example(tmp_path):
 def test_production_example_dockerfile_exists():
     from pathlib import Path
     df = Path("examples/production_mcp_a2a_e2e/Dockerfile").read_text("utf-8")
-    assert "hekt-nova[crypto]==3.5.1" in df and "hekt_nova.a2a_server" in df
+    assert "hekt-nova[crypto]==3.6.0" in df and "hekt_nova.a2a_server" in df
+
+
+def test_live_proxy_and_mcp_emit_conforming_aer1_draft26_receipts(tmp_path):
+    import json, threading, urllib.request
+    from hekt_nova.agent_runtime import SignedAgentEmitter
+    from hekt_nova.reconciler_audit import record_unchecked_claim, reconcile_claim_and_check
+    from hekt_nova.mcp_server import handle_rpc
+    from hekt_nova.sidecar_proxy import create_sidecar_server
+    from hekt_nova.aer1_adapter import verify_aer1_draft26_receipt
+
+    ledger = str(tmp_path / "live_aer1.jsonl")
+    em = SignedAgentEmitter("worker-1", key_id="k-live", audience="a2a-live")
+    hdr = em.emit_verified("AUD", "VERIFY_TRACE", {"claim_id": "cl-live-1", "task_id": "tk-live-1", "grant_id": "gr-live-1"})["message"]
+    record_unchecked_claim(hdr, "cl-live-1", ledger_path=ledger)
+
+    # 1. Antes del check externo: debe emitir recibo draft-26 conforme con verification_status == "not checked"
+    mcp_pre = handle_rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "export_aer1_receipts", "arguments": {"ledger_path": ledger, "task_id": "tk-live-1"}}})
+    pre_payload = json.loads(mcp_pre["result"]["content"][0]["text"])
+    assert pre_payload["receipt_schema_version"] == "0.4" and pre_payload["count"] == 1
+    r_pre = pre_payload["receipts"][0]
+    assert r_pre["verification_status"] == "not checked"
+    assert verify_aer1_draft26_receipt(r_pre)["structural_verdict"] == "pass"
+
+    # 2. Tras reconciliar con traza externa MATCH: debe emitir recibo draft-26 conforme con verification_status == "verified"
+    reconcile_claim_and_check(hdr, {"status": "ok", "artifact": "verified-execution-bytes"}, ledger_path=ledger)
+    srv = create_sidecar_server("127.0.0.1", 0, "http://127.0.0.1:9", em.trusted_keys, "a2a-live", sqlite_db_path=str(tmp_path / "nonces.db"), ledger_path=ledger)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        body = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/audit/aer1").read().decode("utf-8"))
+        assert body["receipt_schema_version"] == "0.4" and body["count"] == 2
+        r_post = body["receipts"][-1]
+        assert r_post["verification_status"] == "verified"
+        assert verify_aer1_draft26_receipt(r_post)["structural_verdict"] == "pass"
+    finally:
+        srv.shutdown()
+        srv.server_close()

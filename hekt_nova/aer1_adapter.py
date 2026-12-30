@@ -23,29 +23,56 @@ AER1_TO_HEKT_VERDICT = {
 }
 
 def ledger_row_to_aer1_receipt(row: Dict[str, Any]) -> Dict[str, Any]:
-    """Convierte una fila del witness_ledger.jsonl de HEKT-NOVA al formato de recibo AER-1."""
-    verdict = str(row.get("verdict", "INCONCLUSIVE")).upper()
-    aer1_status = HEKT_TO_AER1_STATUS.get(verdict, "not checked")
-    receipt: Dict[str, Any] = {
-        "spec": "AER-1",
-        "claim_id": row.get("claim_id"),
-        "verification_status": aer1_status,
-        "canonical_claim_hash": row.get("header_sha256") or row.get("claim_sha256"),
-        "output_hash": row.get("trace_sha256") or row.get("check_sha256"),
-        "prev_receipt_hash": row.get("prev_row_hash") or row.get("prev_hash"),
-        "receipt_hash": row.get("row_hash"),
-        "timestamp_utc": row.get("timestamp_utc"),
+    """Convierte una fila del witness_ledger.jsonl en recibo AER-1 draft-26 (schema 0.4)."""
+    import json
+    from hekt_nova.__version__ import __version__
+    verdict = str(row.get('verdict', 'INCONCLUSIVE')).upper()
+    aer1_status = HEKT_TO_AER1_STATUS.get(verdict, 'not checked')
+    r_fields = (row.get('claim') or {}).get('fields') or {}
+    task_id = row.get('task_id') or r_fields.get('task_id')
+    grant_id = row.get('grant_id') or r_fields.get('grant_id')
+    claim_hash = row.get('header_sha256') or row.get('claim_sha256')
+    check_hash = row.get('trace_sha256') or row.get('check_sha256')
+    has_check = bool(check_hash) or verdict in ('MATCH', 'MISMATCH', 'CONFLICT', 'LEDGER_ANOMALY')
+    prov = 'EXECUTED BY HEKT-NOVA' if has_check else 'LOGGED BY AGENT'
+    in_h = f'sha256:{claim_hash}' if claim_hash and not str(claim_hash).startswith('sha256:') else claim_hash
+    chk_h = f'sha256:{check_hash}' if check_hash and not str(check_hash).startswith('sha256:') else check_hash
+    payload = {
+        'claim_id': row.get('claim_id'),
+        'input_hash': in_h,
+        'issuer_claims': {
+            'domain': (row.get('claim') or {}).get('domain'),
+            'action': (row.get('claim') or {}).get('action'),
+            'kid': (row.get('claim') or {}).get('kid'),
+            'task_id': task_id,
+            'grant_id': grant_id,
+        },
+        'verdict': verdict,
+        'check_hash': chk_h,
+        'prev_hash': row.get('prev_row_hash') or row.get('prev_hash'),
+        'row_hash': row.get('row_hash'),
     }
-    if row.get("retry_of_claim_id"):
-        receipt["retry_of_claim_id"] = row["retry_of_claim_id"]
-    r_fields = (row.get("claim") or {}).get("fields") or {}
-    if row.get("task_id") or r_fields.get("task_id"):
-        receipt["task_id"] = row.get("task_id") or r_fields.get("task_id")
-    if row.get("grant_id") or r_fields.get("grant_id"):
-        receipt["grant_id"] = row.get("grant_id") or r_fields.get("grant_id")
-    if aer1_status == "not checked" or verdict in ("CONFLICT", "LEDGER_ANOMALY"):
-        receipt["reason"] = row.get("reason", "MISSING_EXTERNAL_TRACE" if aer1_status == "not checked" else "DUPLICATE_OR_CONFLICTING_RESOLUTION")
-    return receipt
+    raw_b = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    diag = row.get('reason') if (aer1_status == 'not checked' or verdict in ('CONFLICT', 'LEDGER_ANOMALY')) else None
+    rec = to_aer1_draft26_receipt(
+        raw_b, tool_name='hekt-nova', tool_version=__version__, tool_scope='deterministic-audit',
+        provenance_class=prov, verification_status=aer1_status, conflict_diagnostic=diag,
+    )
+    rec['spec'] = 'AER-1'
+    rec['claim_id'] = row.get('claim_id')
+    rec['canonical_claim_hash'] = claim_hash
+    rec['prev_receipt_hash'] = row.get('prev_row_hash') or row.get('prev_hash')
+    rec['receipt_hash'] = row.get('row_hash')
+    rec['timestamp_utc'] = row.get('timestamp_utc') or rec['created_at']
+    if row.get('retry_of_claim_id'):
+        rec['retry_of_claim_id'] = row['retry_of_claim_id']
+    if task_id:
+        rec['task_id'] = task_id
+    if grant_id:
+        rec['grant_id'] = grant_id
+    if aer1_status == 'not checked' or verdict in ('CONFLICT', 'LEDGER_ANOMALY'):
+        rec['reason'] = row.get('reason', 'MISSING_EXTERNAL_TRACE' if aer1_status == 'not checked' else 'DUPLICATE_OR_CONFLICTING_RESOLUTION')
+    return rec
 
 def to_aer1_draft26_receipt(
     raw_output_bytes: bytes,

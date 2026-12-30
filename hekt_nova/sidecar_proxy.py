@@ -55,7 +55,7 @@ def create_sidecar_server(
                         for ln in lf:
                             if ln.strip():
                                 receipts.append(ledger_row_to_aer1_receipt(json.loads(ln)))
-                self._send_json(200, {"spec": "AER-1", "count": len(receipts), "receipts": receipts})
+                self._send_json(200, {"spec": "AER-1", "receipt_schema_version": "0.4", "count": len(receipts), "receipts": receipts})
                 return
             req = urllib.request.Request(f"{upstream_url.rstrip('/')}{self.path}", method="GET")
             try:
