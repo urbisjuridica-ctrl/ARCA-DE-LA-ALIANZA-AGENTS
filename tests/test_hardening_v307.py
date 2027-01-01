@@ -86,7 +86,9 @@ def test_verify_message_accepts_grace_window_key(tmp_path):
     from hekt_nova.agent_runtime import SignedAgentEmitter
     em = SignedAgentEmitter("grace_agent", key_id="grace-k1", audience="grace-aud")
     tb = json.loads(Path("trust_bundle.json").read_text(encoding="utf-8"))
+    from datetime import datetime, timedelta, timezone
     tb["keys"]["grace-k1"]["pub_hex"] = em.trusted_keys["grace-k1"]
+    tb["keys"]["grace-k1"]["grace_until"] = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
     tmp_tb = tmp_path / "grace_tb.json"
     tmp_tb.write_text(json.dumps(tb, indent=2) + "\n", encoding="utf-8")
     signed = em.emit_verified("AUD", "VERIFY_TRACE", {}, body="Grace test")["message"]

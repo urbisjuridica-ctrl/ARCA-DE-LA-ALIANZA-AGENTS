@@ -10,7 +10,7 @@ from hekt_nova.hekt_external_verifier import parse_hekt_header
 from hekt_nova.agent_runtime import SignedAgentEmitter
 from hekt_nova.pqc_hybrid import HybridPqcBackend, emit_hybrid_pqc_message, verify_hybrid_pqc_message
 
-DEFAULT_CODEX_PATH = "analisis_peliculas/CODEX_CINEMA_MANIFEST.json"
+DEFAULT_CODEX_PATH = "builtin://hekt-nova-pqc-domain-sep-v1"
 
 class CodexCipherError(PermissionError):
     def __init__(self, reason: str):
@@ -77,7 +77,16 @@ def load_and_verify_codex_entry(
     codex_manifest_path: str = DEFAULT_CODEX_PATH,
     private_codex_path: Optional[str] = None,
 ) -> Tuple[str, str]:
-    """Carga dinámicamente el Códice del Arca, valida su raíz SHA-256 y devuelve (entry_sha256, codex_root_sha256)."""
+    """Deriva el anclaje de dominio determinista (o verifica un manifiesto explícito en disco si se proporciona)."""
+    if codex_manifest_path == DEFAULT_CODEX_PATH and not os.path.exists(codex_manifest_path):
+        domain_root = hashlib.sha256(b"HEKT-NOVA-PQC-DOMAIN-SEP-v1").hexdigest()
+        entry_sha = hashlib.sha256(f"HEKT-NOVA-ENTRY:{codex_entry_file}".encode("utf-8")).hexdigest()
+        if private_codex_path:
+            if not os.path.exists(private_codex_path):
+                raise CodexCipherError("PRIVATE_CODEX_NOT_FOUND")
+            priv_digest = hashlib.sha256(open(private_codex_path, "rb").read()).hexdigest()
+            entry_sha = hashlib.sha256(f"{entry_sha}:{priv_digest}".encode("utf-8")).hexdigest()
+        return entry_sha, domain_root
     if not os.path.exists(codex_manifest_path):
         raise CodexCipherError("CODEX_MANIFEST_NOT_FOUND")
     manifest = json.loads(open(codex_manifest_path, encoding="utf-8").read())

@@ -460,7 +460,7 @@ def test_post_quantum_codex_hybrid_cipher(tmp_path):
     assert out["plaintext"] == "Directiva soberana cifrada bajo el arquetipo Marnie 1964."
 
     bad_codex = tmp_path / "tampered_codex.json"
-    data = json.loads(open("analisis_peliculas/CODEX_CINEMA_MANIFEST.json", encoding="utf-8").read())
+    data = {"codex_root_sha256": "00" * 32, "entries": [{"file": "marnie_1964.md", "sha256": "11" * 32}]}
     data["entries"][0]["sha256"] = "f" * 64
     bad_codex.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CodexCipherError) as exc:
