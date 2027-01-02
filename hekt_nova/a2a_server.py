@@ -18,7 +18,7 @@ def hekt_reason_to_jsonrpc_code(reason: str) -> tuple[int, str]:
 class HektA2AServer:
     """Servidor HTTP A2A ligero con verificación fail-closed HEKT-NOVA v3.0.4 y respuesta firmada."""
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 8099, emitter: Optional[SignedAgentEmitter] = None, trusted_keys: Optional[Dict[str, str]] = None, expected_audience: str = "a2a-prod"):
+    def __init__(self, host: str = "127.0.0.1", port: int = 8099, emitter: Optional[SignedAgentEmitter] = None, trusted_keys: Optional[Dict[str, str]] = None, expected_audience: str = "a2a-prod", max_body_bytes: int = 1_048_576):
         self.host = host
         self.port = port
         self.emitter = emitter or SignedAgentEmitter(agent_name="arca_a2a_gateway", key_id="arca-a2a-srv-k1", audience=expected_audience)
@@ -26,6 +26,7 @@ class HektA2AServer:
         if trusted_keys:
             self.trusted_keys.update(trusted_keys)
         self.expected_audience = expected_audience
+        self.max_body_bytes = max_body_bytes
         self.tasks: Dict[str, Dict[str, Any]] = {}
         self.card = build_a2a_agent_card(
             name="ARCA-HEKT-NOVA-A2A-Gateway",
@@ -91,6 +92,9 @@ class HektA2AServer:
                     self._send_json(404, {"error": "Not Found"})
                     return
                 length = int(self.headers.get("Content-Length", "0"))
+                if length < 0 or length > gateway.max_body_bytes:
+                    self._send_json(413, {"jsonrpc": "2.0", "id": None, "error": {"code": -32050, "message": "HEKT_BAD_REQUEST:BODY_TOO_LARGE", "data": {"reason": "BODY_TOO_LARGE", "max_body_bytes": gateway.max_body_bytes}}})
+                    return
                 try:
                     data = json.loads(self.rfile.read(length).decode("utf-8"))
                 except Exception:

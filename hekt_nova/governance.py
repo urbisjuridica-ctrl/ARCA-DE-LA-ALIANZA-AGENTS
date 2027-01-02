@@ -1,6 +1,6 @@
 from __future__ import annotations
 from datetime import datetime
-import time
+import math, time
 import hashlib, json
 from typing import Any, Dict, List, Optional
 from hekt_nova.aer1_adapter import to_aer1_draft26_receipt
@@ -39,7 +39,26 @@ def evaluate_governance(scenario: Dict[str, Any]) -> Dict[str, Any]:
         add_blocker("INVALID_WORKFORCE_INPUT", "provide_valid_workforce", "governance_owner")
         return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "blocked", "legacy_decision": "block", "scope_status": "missing", "capacity": {"status": "unknown"}, "accountability": {"status": "incomplete", "owner": None, "escalation_contact": None}, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
 
-    workers = {w["worker_id"].strip(): w for w in raw_workers if isinstance(w, dict) and _named(w.get("worker_id"))}
+    workers: Dict[str, Dict[str, Any]] = {}
+    for w in raw_workers:
+        if not isinstance(w, dict) or not _named(w.get("worker_id")):
+            continue
+        wid = w["worker_id"].strip()
+        if wid in workers:
+            add_blocker("DUPLICATE_WORKER_ID", "deduplicate_workforce_entries", "governance_owner", wid)
+            return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "blocked", "legacy_decision": "block", "scope_status": "missing", "capacity": {"status": "unknown"}, "accountability": {"status": "incomplete", "owner": None, "escalation_contact": None}, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
+        raw_u = w.get("utilization_pct", 0)
+        try:
+            if isinstance(raw_u, bool):
+                raise ValueError("bool")
+            u_val = float(raw_u)
+            if math.isnan(u_val) or math.isinf(u_val) or u_val < 0.0:
+                raise ValueError("range")
+        except Exception:
+            add_blocker("INVALID_UTILIZATION_VALUE", "provide_valid_utilization", "workload_owner", wid)
+            return {"id": scenario.get("id"), "policy_revision": POLICY_REVISION, "policy_digest": compute_policy_digest(), "execution_authorization": "blocked", "legacy_decision": "block", "scope_status": "missing", "capacity": {"status": "invalid"}, "accountability": {"status": "incomplete", "owner": None, "escalation_contact": None}, "blockers": blockers, "resolution_pathways": pathways, "executed": False, "external_actions": []}
+        workers[wid] = w
+
     actor = workers.get(actor_id)
     if actor is None:
         add_blocker("UNKNOWN_ACTOR", "verify_actor_identity", "governance_owner")

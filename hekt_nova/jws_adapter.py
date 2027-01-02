@@ -40,7 +40,12 @@ def verify_detached_jws_hekt(
     parts = jws_detached.split(".")
     if len(parts) != 3 or parts[1] != "":
         raise ValueError("MALFORMED_DETACHED_JWS")
-    protected = json.loads(_b64url_decode(parts[0]).decode("utf-8"))
+    try:
+        protected = json.loads(_b64url_decode(parts[0]).decode("utf-8"))
+    except Exception as exc:
+        raise ValueError("MALFORMED_JWS_HEADER") from exc
+    if not isinstance(protected, dict):
+        raise ValueError("MALFORMED_JWS_HEADER")
     if protected.get("alg") != "EdDSA" or protected.get("crv") != "Ed25519":
         raise ValueError("UNSUPPORTED_JWS_ALGORITHM")
     lines = hekt_payload.replace("\r\n", "\n").split("\n", 1)
