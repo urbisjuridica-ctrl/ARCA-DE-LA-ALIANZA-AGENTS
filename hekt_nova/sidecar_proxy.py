@@ -25,6 +25,7 @@ def create_sidecar_server(
     outbound_emitter: Optional[SignedAgentEmitter] = None,
     ledger_path: Optional[str] = None,
     shadow_mode: bool = False,
+    max_body_bytes: int = 1_048_576,
 ) -> ThreadingHTTPServer:
     """Sidecar HTTP transparente: verifica fail-closed tráfico A2A entrante antes de reenviarlo al agente local."""
     if sqlite_db_path == ":memory:":
@@ -96,6 +97,9 @@ def create_sidecar_server(
                     self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "COOKIE_AUTH_FORBIDDEN"}})
                     return
                 length = int(self.headers.get("Content-Length", "0"))
+                if length < 0 or length > max_body_bytes:
+                    self._send_json(413, {"jsonrpc": "2.0", "id": None, "error": {"code": -32050, "message": "HEKT_BAD_REQUEST:BODY_TOO_LARGE", "data": {"reason": "BODY_TOO_LARGE", "max_body_bytes": max_body_bytes}}})
+                    return
                 raw_body = self.rfile.read(length)
                 rpc = json.loads(raw_body.decode("utf-8"))
                 rpc_id = rpc.get("id")
